@@ -155,14 +155,16 @@ export const reciboService = {
           const nuevoGastoPagado = cuota.gasto_cierre_pagado + pagoGasto;
           const nuevoCapitalPagado = cuota.capital_pagado + pagoCapital;
 
-          // Determinar si la cuota queda Pagada o Parcial
+          // Determinar si la cuota queda Pagada, Vencida o Parcial
           const cuotaTotalPendiente = (cuota.seguro - nuevoSeguroPagado) +
                                       (moraCuota - nuevaMoraPagada) +
                                       (cuota.interes - nuevoInteresPagado) +
                                       (cuota.gasto_cierre - nuevoGastoPagado) +
                                       (cuota.capital - nuevoCapitalPagado);
 
-          const nuevoEstado = cuotaTotalPendiente <= 0.01 ? 'Pagada' : 'Parcial';
+          const nuevoEstado = cuotaTotalPendiente <= 0.01 
+            ? 'Pagada' 
+            : (cuota.fecha_pago < hoyStr ? 'Vencida' : 'Parcial');
 
           // Actualizar cuota en BD
           db.prepare(`

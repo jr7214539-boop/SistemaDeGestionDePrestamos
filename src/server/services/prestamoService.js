@@ -324,12 +324,10 @@ export const prestamoService = {
       let moraSugerida = c.mora_acumulada;
       let estadoActual = c.estado;
 
-      // Si no está totalmente pagada y la fecha de pago ya pasó
+      // Si no está totalmente pagada y la fecha de pago ya pasó (sea Pendiente o Parcial)
       if (c.estado !== 'Pagada' && c.fecha_pago < hoyStr) {
         moraSugerida = calcularMoraCuota(c, prestamo.tipo_mora, prestamo.valor_mora, hoyStr);
-        if (estadoActual === 'Pendiente') {
-          estadoActual = 'Vencida';
-        }
+        estadoActual = 'Vencida';
 
         // Persistir estado Vencida y mora acumulada en base de datos
         if (c.estado !== estadoActual || c.mora_acumulada !== moraSugerida) {
@@ -420,7 +418,7 @@ export const prestamoService = {
       const cuotas = db.prepare("SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? AND estado != 'Pagada' AND fecha_pago < ?").all(p.id, fechaStr);
       for (const c of cuotas) {
         const mora = calcularMoraCuota(c, p.tipo_mora, p.valor_mora, fechaStr);
-        const nuevoEstado = c.estado === 'Pendiente' ? 'Vencida' : c.estado;
+        const nuevoEstado = 'Vencida';
         if (c.estado !== nuevoEstado || c.mora_acumulada !== mora) {
           db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?').run(nuevoEstado, mora, c.id);
           cuotasActualizadas++;
