@@ -229,4 +229,8 @@ const p8 = prestamoService.crearPrestamo({
 });
 console.log(`Préstamo 8 creado: #${p8.numero} (Quincenal, Absoluto)`);
 
+// Sincronizar cuotas vencidas y mora acumulada en la base de datos (p. ej. Préstamo 2 Vencido)
+const syncInfo = prestamoService.sincronizarCuotasVencidas();
+console.log(`Sincronización de cartera: ${syncInfo.cuotasActualizadas} cuotas marcadas como Vencidas con mora calculada.`);
+
 console.log('--- BASE DE DATOS Y 8 PRÉSTAMOS SEMILLA GENERADOS SATISFACTORIAMENTE ---');

@@ -14,17 +14,27 @@ console.log(`[TEST RUNNER] Ejecutando pruebas en base de datos aislada: ${testDb
 try {
   await import('./verify_all_phases.js');
 } finally {
+  try {
+    const { closeDatabase } = await import('../src/server/db/database.js');
+    closeDatabase();
+  } catch (e) {
+    // Si ya fue cerrada
+  }
+
   // Limpiar archivos temporales de prueba
   try {
-    if (fs.existsSync(testDbPath)) {
-      fs.unlinkSync(testDbPath);
+    const filesToClean = [
+      testDbPath,
+      `${testDbPath}-wal`,
+      `${testDbPath}-shm`
+    ];
+    for (const f of filesToClean) {
+      if (fs.existsSync(f)) {
+        fs.unlinkSync(f);
+      }
     }
-    const walFile = `${testDbPath}-wal`;
-    const shmFile = `${testDbPath}-shm`;
-    if (fs.existsSync(walFile)) fs.unlinkSync(walFile);
-    if (fs.existsSync(shmFile)) fs.unlinkSync(shmFile);
     console.log('\n[TEST RUNNER] Base de datos de prueba limpiada exitosamente.');
   } catch (cleanErr) {
-    // Si la plataforma retiene el lock brevemente, no fallar
+    console.warn('\n[TEST RUNNER] Advertencia al limpiar archivo temporal:', cleanErr.message);
   }
 }

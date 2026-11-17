@@ -104,3 +104,14 @@ export function runInTransaction(callback) {
     }
   }
 }
+
+/**
+ * Cierra la conexión activa a la base de datos para liberar los descriptores de archivo
+ */
+export function closeDatabase() {
+  try {
+    db.close();
+  } catch (err) {
+    // Si ya está cerrada, ignorar
+  }
+}

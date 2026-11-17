@@ -326,11 +326,19 @@ export const prestamoService = {
 
       // Si no está totalmente pagada y la fecha de pago ya pasó
       if (c.estado !== 'Pagada' && c.fecha_pago < hoyStr) {
-        if (c.mora_acumulada === 0) {
-          moraSugerida = calcularMoraCuota(c, prestamo.tipo_mora, prestamo.valor_mora, hoyStr);
-        }
+        moraSugerida = calcularMoraCuota(c, prestamo.tipo_mora, prestamo.valor_mora, hoyStr);
         if (estadoActual === 'Pendiente') {
           estadoActual = 'Vencida';
+        }
+
+        // Persistir estado Vencida y mora acumulada en base de datos
+        if (c.estado !== estadoActual || c.mora_acumulada !== moraSugerida) {
+          try {
+            db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?')
+              .run(estadoActual, moraSugerida, c.id);
+          } catch (dbErr) {
+            // Manejo preventivo si la conexión está ocupada
+          }
         }
       }
 
@@ -399,5 +407,27 @@ export const prestamoService = {
     params.push(limit);
 
     return db.prepare(query).all(...params);
+  },
+
+  /**
+   * Sincroniza y persiste el estado de cuotas vencidas y mora acumulada en toda la cartera
+   */
+  sincronizarCuotasVencidas(fechaStr = new Date().toISOString().split('T')[0]) {
+    const prestamosActivos = db.prepare("SELECT id, tipo_mora, valor_mora FROM prestamos WHERE estado = 'Activo'").all();
+    let cuotasActualizadas = 0;
+
+    for (const p of prestamosActivos) {
+      const cuotas = db.prepare("SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? AND estado != 'Pagada' AND fecha_pago < ?").all(p.id, fechaStr);
+      for (const c of cuotas) {
+        const mora = calcularMoraCuota(c, p.tipo_mora, p.valor_mora, fechaStr);
+        const nuevoEstado = c.estado === 'Pendiente' ? 'Vencida' : c.estado;
+        if (c.estado !== nuevoEstado || c.mora_acumulada !== mora) {
+          db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?').run(nuevoEstado, mora, c.id);
+          cuotasActualizadas++;
+        }
+      }
+    }
+
+    return { cuotasActualizadas, fechaCorte: fechaStr };
   }
 };
