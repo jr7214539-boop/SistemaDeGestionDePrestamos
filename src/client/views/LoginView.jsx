@@ -190,9 +190,9 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
         </p>
       </footer>
 
-      {/* Modal Institucional de Asistencia de Credenciales */}
+      {/* Modal Institucional de Asistencia y Políticas de Seguridad */}
       {isHelpOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 animate-fadeIn">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 text-slate-200 shadow-2xl relative">
             <button
               onClick={() => setIsHelpOpen(false)}
@@ -203,60 +203,36 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
 
             <div className="flex items-center space-x-3 mb-4">
               <div className="p-2.5 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/20">
-                <HelpCircle className="w-6 h-6" />
+                <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Directorio de Cuentas Institucionales</h3>
-                <p className="text-xs text-slate-400">Roles del Sistema de Gestión de Préstamos</p>
+                <h3 className="text-base font-bold text-white">Soporte y Restablecimiento de Acceso</h3>
+                <p className="text-xs text-slate-400">Políticas de Seguridad de la Información</p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed mb-4">
-              Para entornos de evaluación y auditoría institucional, el sistema cuenta con los siguientes perfiles configurados:
-            </p>
-
-            <div className="space-y-2.5 text-xs font-mono">
-              <div 
-                onClick={() => { setUsuario('admin'); setPassword('admin123'); setIsHelpOpen(false); }}
-                className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 hover:border-indigo-500/50 transition-all cursor-pointer group"
-              >
-                <div className="flex justify-between items-center mb-1">
-                  <span className="font-bold text-indigo-400 font-sans group-hover:text-indigo-300">Administrador General</span>
-                  <span className="text-[10px] font-sans px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">Control Total</span>
-                </div>
-                <p className="text-slate-400 font-sans text-[11px]">Usuario: <span className="font-mono text-white">admin</span> / Contraseña: <span className="font-mono text-white">admin123</span></p>
+            <div className="space-y-3 text-xs text-slate-300 leading-relaxed mb-5">
+              <p>
+                Por estrictas políticas de seguridad bancaria, control de acceso basado en roles (RBAC) y protección de datos financieros, el restablecimiento de contraseñas y asignación de cuentas se gestiona exclusivamente a través de los canales internos autorizados.
+              </p>
+              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-slate-400">
+                <p className="font-semibold text-slate-300">Canales de Asistencia Institucional:</p>
+                <p>• Departamento de Tecnología: <span className="text-indigo-400 font-mono">soporte@sgpfinanzas.com</span></p>
+                <p>• Mesa de Ayuda Interna: Extensión <span className="text-indigo-400 font-mono">#4400</span></p>
+                <p>• Gestión presencial con el Administrador del Sistema.</p>
               </div>
-
-              <div 
-                onClick={() => { setUsuario('oficial'); setPassword('oficial123'); setIsHelpOpen(false); }}
-                className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 hover:border-blue-500/50 transition-all cursor-pointer group"
-              >
-                <div className="flex justify-between items-center mb-1">
-                  <span className="font-bold text-blue-400 font-sans group-hover:text-blue-300">Oficial de Crédito</span>
-                  <span className="text-[10px] font-sans px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20">Créditos & Clientes</span>
-                </div>
-                <p className="text-slate-400 font-sans text-[11px]">Usuario: <span className="font-mono text-white">oficial</span> / Contraseña: <span className="font-mono text-white">oficial123</span></p>
-              </div>
-
-              <div 
-                onClick={() => { setUsuario('cajero'); setPassword('cajero123'); setIsHelpOpen(false); }}
-                className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 hover:border-emerald-500/50 transition-all cursor-pointer group"
-              >
-                <div className="flex justify-between items-center mb-1">
-                  <span className="font-bold text-emerald-400 font-sans group-hover:text-emerald-300">Cajero Operativo</span>
-                  <span className="text-[10px] font-sans px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">Cobranza & Caja</span>
-                </div>
-                <p className="text-slate-400 font-sans text-[11px]">Usuario: <span className="font-mono text-white">cajero</span> / Contraseña: <span className="font-mono text-white">cajero123</span></p>
-              </div>
+              <p className="text-[11px] text-slate-500">
+                Recuerde que sus credenciales son personales e intransferibles. Nunca comparta su contraseña.
+              </p>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-slate-800 flex justify-end">
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setIsHelpOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors cursor-pointer shadow-lg shadow-indigo-600/20"
               >
-                Cerrar
+                Entendido
               </button>
             </div>
           </div>
