@@ -10,7 +10,8 @@ import {
   ArrowUpRight, 
   RefreshCcw,
   CheckCircle2,
-  FileText
+  FileText,
+  Receipt
 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -77,19 +78,18 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato }) {
         <div className="flex items-center space-x-3">
           <button
             type="button"
-            onClick={handleResetSeed}
-            disabled={isSeeding}
-            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold backdrop-blur-xs border border-white/10 transition-all flex items-center space-x-2"
-            title="Restaura clientes y préstamos de prueba"
+            onClick={() => onNavigate('recibos')}
+            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold backdrop-blur-xs border border-white/10 transition-all flex items-center space-x-1.5 cursor-pointer shadow-xs"
+            title="Registrar cobro de cuota o abono"
           >
-            <RefreshCcw className={`w-3.5 h-3.5 ${isSeeding ? 'animate-spin' : ''}`} />
-            <span>{isSeeding ? 'Restableciendo...' : 'Restablecer Datos Semilla'}</span>
+            <Receipt className="w-4 h-4 text-emerald-400" />
+            <span>Registrar Cobro</span>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('apertura')}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold transition-all shadow-lg shadow-indigo-600/30 flex items-center space-x-1.5"
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold transition-all shadow-lg shadow-indigo-600/30 flex items-center space-x-1.5 cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Aperturar Préstamo</span>

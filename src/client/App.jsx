@@ -89,12 +89,12 @@ export function App() {
 
   // Lista de navegación según el rol del usuario
   const allNavItems = [
-    { id: 'dashboard', label: 'Panel Principal', icon: LayoutDashboard, roles: ['Administrador', 'Oficial', 'Cajero'] },
-    { id: 'clientes', label: '1. Clientes y Garantes', icon: Users, roles: ['Administrador', 'Oficial'] },
-    { id: 'apertura', label: '2. Apertura Préstamos', icon: Calculator, roles: ['Administrador', 'Oficial'] },
-    { id: 'recibos', label: '3. Recibo de Ingresos', icon: Receipt, roles: ['Administrador', 'Cajero'] },
-    { id: 'renovacion', label: '4. Renovación Préstamos', icon: RefreshCcw, roles: ['Administrador', 'Oficial'] },
-    { id: 'caja', label: '5. Arqueo de Caja', icon: BadgeDollarSign, roles: ['Administrador', 'Cajero'] },
+    { id: 'dashboard', label: 'Tablero Principal', icon: LayoutDashboard, roles: ['Administrador', 'Oficial', 'Cajero'] },
+    { id: 'clientes', label: 'Clientes y Garantes', icon: Users, roles: ['Administrador', 'Oficial'] },
+    { id: 'apertura', label: 'Apertura de Préstamos', icon: Calculator, roles: ['Administrador', 'Oficial'] },
+    { id: 'recibos', label: 'Recibos y Cobranzas', icon: Receipt, roles: ['Administrador', 'Cajero'] },
+    { id: 'renovacion', label: 'Renovación de Préstamos', icon: RefreshCcw, roles: ['Administrador', 'Oficial'] },
+    { id: 'caja', label: 'Arqueo de Caja', icon: BadgeDollarSign, roles: ['Administrador', 'Cajero'] },
   ];
 
   const navItems = allNavItems.filter(item => item.roles.includes(currentUser.rol));
