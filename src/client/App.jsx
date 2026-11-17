@@ -17,7 +17,8 @@ import {
   UserCheck,
   BadgeDollarSign,
   ShieldCheck,
-  FileText
+  FileText,
+  ChevronDown
 } from 'lucide-react';
 import { DashboardView } from './views/DashboardView';
 import { ClientesView } from './views/ClientesView';
@@ -44,6 +45,7 @@ export function App() {
   const [currentView, setCurrentView] = useState('dashboard');
   const [isTiposModalOpen, setIsTiposModalOpen] = useState(false);
   const [isUsuariosModalOpen, setIsUsuariosModalOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [contratoModalData, setContratoModalData] = useState(null);
   const [toasts, setToasts] = useState([]);
 
@@ -147,54 +149,101 @@ export function App() {
             })}
           </nav>
 
-          {/* Right Auxiliary Actions & User Tag */}
-          <div className="flex items-center space-x-2.5">
-            {/* Botón Gestión de Usuarios (Solo Administrador) */}
-            {currentUser.rol === 'Administrador' && (
-              <button
-                type="button"
-                onClick={() => setIsUsuariosModalOpen(true)}
-                className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-all shadow-xs cursor-pointer"
-                title="Gestión de Usuarios y Roles (RBAC)"
-              >
-                <ShieldCheck className="w-4 h-4 text-indigo-600" />
-              </button>
-            )}
-
-            {/* Auxiliary Module Button: Tipos de Préstamo */}
+          {/* Right User Profile Dropdown Menu */}
+          <div className="relative">
             <button
               type="button"
-              onClick={() => setIsTiposModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer"
-              title="Mantenimiento de Tipos de Préstamo"
+              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+              className="flex items-center space-x-2.5 p-1.5 pr-3 rounded-2xl border border-slate-200/90 hover:bg-slate-50 transition-all cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             >
-              <Layers className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="hidden lg:inline">Tipos de Préstamo</span>
-            </button>
-
-            {/* Officer Profile Badge */}
-            <div className="flex items-center space-x-2 pl-2 border-l border-slate-200">
-              <div className={`w-8 h-8 rounded-full text-white font-bold text-xs flex items-center justify-center ${
+              <div className={`w-8 h-8 rounded-xl text-white font-bold text-xs flex items-center justify-center shadow-xs ${
                 currentUser.rol === 'Administrador' ? 'bg-indigo-600' :
                 currentUser.rol === 'Oficial' ? 'bg-blue-600' : 'bg-emerald-600'
               }`}>
                 {initials}
               </div>
               <div className="hidden lg:block text-left text-xs">
-                <p className="font-bold text-slate-900 leading-none">{currentUser.nombre}</p>
-                <p className="text-[10px] text-slate-500 font-semibold mt-0.5 capitalize">{currentUser.rol}</p>
+                <p className="font-bold text-slate-900 leading-tight">{currentUser.nombre}</p>
+                <p className="text-[10px] text-slate-500 font-semibold">{currentUser.rol}</p>
               </div>
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
 
-              {/* Botón Cerrar Sesión */}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer ml-1"
-                title="Cerrar Sesión"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
+            {/* Dropdown Card */}
+            {isUserMenuOpen && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40" 
+                  onClick={() => setIsUserMenuOpen(false)} 
+                />
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-50 py-2 animate-fadeIn">
+                  {/* User Profile Header */}
+                  <div className="px-4 py-3 border-b border-slate-100">
+                    <p className="text-xs font-bold text-slate-900 leading-tight">{currentUser.nombre}</p>
+                    <p className="text-[11px] text-slate-500 font-mono mt-0.5">{currentUser.correo || `${currentUser.usuario}@prestamos.com`}</p>
+                    <span className={`inline-block mt-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      currentUser.rol === 'Administrador' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' :
+                      currentUser.rol === 'Oficial' ? 'bg-blue-50 text-blue-700 border border-blue-200/60' :
+                      'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                    }`}>
+                      Rol: {currentUser.rol}
+                    </span>
+                  </div>
+
+                  {/* Settings & Maintenance Actions */}
+                  <div className="py-1">
+                    {currentUser.rol === 'Administrador' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setIsUsuariosModalOpen(true);
+                        }}
+                        className="w-full px-4 py-2.5 text-left text-xs text-slate-700 hover:bg-slate-50 hover:text-indigo-600 flex items-center space-x-2.5 transition-colors cursor-pointer"
+                      >
+                        <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <div>
+                          <span className="font-semibold block text-slate-800">Gestión de Usuarios</span>
+                          <span className="text-[10px] text-slate-400 block">Control de roles y accesos RBAC</span>
+                        </div>
+                      </button>
+                    )}
+
+                    {['Administrador', 'Oficial'].includes(currentUser.rol) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setIsTiposModalOpen(true);
+                        }}
+                        className="w-full px-4 py-2.5 text-left text-xs text-slate-700 hover:bg-slate-50 hover:text-indigo-600 flex items-center space-x-2.5 transition-colors cursor-pointer"
+                      >
+                        <Layers className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <div>
+                          <span className="font-semibold block text-slate-800">Tipos de Préstamo</span>
+                          <span className="text-[10px] text-slate-400 block">Catálogo de productos crediticios</span>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Logout Button */}
+                  <div className="border-t border-slate-100 pt-1 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsUserMenuOpen(false);
+                        handleLogout();
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-xs text-rose-600 hover:bg-rose-50 flex items-center space-x-2.5 transition-colors cursor-pointer font-semibold"
+                    >
+                      <LogOut className="w-4 h-4 text-rose-500" />
+                      <span>Cerrar Sesión</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
