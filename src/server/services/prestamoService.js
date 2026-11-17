@@ -1,0 +1,403 @@
+import { db, runInTransaction } from '../db/database.js';
+import { 
+  generarTablaAmortizacion, 
+  calcularFechaPrimerPagoDefecto, 
+  calcularMoraCuota 
+} from '../utils/calculations.js';
+
+export const prestamoService = {
+  /**
+   * Obtiene catálogos para la apertura de préstamos
+   */
+  getCatalogos() {
+    const tiposPrestamo = db.prepare("SELECT * FROM tipos_prestamo WHERE estado = 'Activo'").all();
+    const tiposPlazo = db.prepare("SELECT * FROM tipos_plazo WHERE estado = 'Activo'").all();
+    const tiposAmortizacion = db.prepare("SELECT * FROM tipos_amortizacion").all();
+    const tiposDocumento = db.prepare("SELECT * FROM tipos_documento WHERE estado = 'Activo'").all();
+    const nacionalidades = db.prepare("SELECT * FROM nacionalidades").all();
+
+    return {
+      tiposPrestamo,
+      tiposPlazo,
+      tiposAmortizacion,
+      tiposDocumento,
+      nacionalidades
+    };
+  },
+
+  /**
+   * Genera el siguiente número correlativo de préstamo (ej. PREST-2026-0001)
+   */
+  generarSiguienteNumero() {
+    const anio = new Date().getFullYear();
+    const prefijo = `PREST-${anio}-`;
+    const ultimo = db.prepare(`
+      SELECT numero FROM prestamos 
+      WHERE numero LIKE ? 
+      ORDER BY id DESC LIMIT 1
+    `).get(`${prefijo}%`);
+
+    let correlativo = 1;
+    if (ultimo) {
+      const parts = ultimo.numero.split('-');
+      correlativo = parseInt(parts[2], 10) + 1;
+    }
+    return `${prefijo}${String(correlativo).padStart(4, '0')}`;
+  },
+
+  /**
+   * Realiza la simulación / vista previa del cálculo sin persistir en BD
+   */
+  calcularSimulacion(params) {
+    const {
+      cliente_id,
+      monto,
+      plazo,
+      tasa,
+      tipo_plazo_id,
+      tipo_amortizacion_id,
+      incluye_sabado = false,
+      incluye_domingo = false,
+      seguro_tipo = 'fijo',
+      seguro_monto = 0,
+      gasto_cierre = 0,
+      gasto_cierre_financiado = false,
+      fecha_apertura = new Date().toISOString().split('T')[0],
+      fecha_primer_pago
+    } = params;
+
+    const tipoPlazo = db.prepare('SELECT * FROM tipos_plazo WHERE id = ?').get(tipo_plazo_id);
+    const tipoAmort = db.prepare('SELECT * FROM tipos_amortizacion WHERE id = ?').get(tipo_amortizacion_id);
+
+    if (!tipoPlazo) throw new Error('Tipo de plazo no válido.');
+    if (!tipoAmort) throw new Error('Tipo de amortización no válido.');
+
+    const fPrimerPago = fecha_primer_pago || calcularFechaPrimerPagoDefecto(
+      fecha_apertura,
+      tipoPlazo.codigo,
+      tipoPlazo.dias,
+      Boolean(incluye_sabado),
+      Boolean(incluye_domingo)
+    );
+
+    const proyeccion = generarTablaAmortizacion({
+      monto: Number(monto),
+      plazo: Number(plazo),
+      tasa: Number(tasa),
+      codigoPlazo: tipoPlazo.codigo,
+      diasPeriodo: tipoPlazo.dias,
+      codigoAmortizacion: tipoAmort.codigo,
+      incluyeSabado: Boolean(incluye_sabado),
+      incluyeDomingo: Boolean(incluye_domingo),
+      seguroTipo: seguro_tipo,
+      seguroMonto: Number(seguro_monto),
+      gastoCierre: Number(gasto_cierre),
+      gastoCierreFinanciado: Boolean(gasto_cierre_financiado),
+      fechaPrimerPago: fPrimerPago
+    });
+
+    // Validar crédito si se proporcionó cliente_id
+    let creditoInfo = null;
+    if (cliente_id) {
+      const cliente = db.prepare('SELECT id, nombres, apellidos, limite_credito FROM clientes WHERE id = ?').get(cliente_id);
+      if (cliente) {
+        const deuda = db.prepare("SELECT COALESCE(SUM(capital_pendiente), 0) as deuda FROM prestamos WHERE cliente_id = ? AND estado = 'Activo'").get(cliente_id);
+        const deudaActual = deuda ? deuda.deuda : 0;
+        const disponible = Math.max(0, cliente.limite_credito - deudaActual);
+        const superaLimite = Number(monto) > disponible;
+
+        creditoInfo = {
+          cliente_id: cliente.id,
+          nombre_completo: `${cliente.nombres} ${cliente.apellidos}`,
+          limite_credito: cliente.limite_credito,
+          deuda_actual: deudaActual,
+          credito_disponible: disponible,
+          superaLimite
+        };
+      }
+    }
+
+    return {
+      ...proyeccion,
+      tipoPlazo,
+      tipoAmortizacion: tipoAmort,
+      creditoInfo
+    };
+  },
+
+  /**
+   * Guarda un nuevo préstamo de forma atómica con su tabla de cuotas
+   */
+  crearPrestamo(params, usuario = 'admin') {
+    return runInTransaction(() => {
+      const {
+        cliente_id,
+        tipo_prestamo_id,
+        monto,
+        plazo,
+        tasa,
+        tipo_plazo_id,
+        tipo_amortizacion_id,
+        incluye_sabado = false,
+        incluye_domingo = false,
+        tipo_mora = 'porcentaje',
+        valor_mora = 5,
+        seguro_tipo = 'fijo',
+        seguro_monto = 0,
+        gasto_cierre = 0,
+        gasto_cierre_financiado = false,
+        fecha_apertura = new Date().toISOString().split('T')[0],
+        fecha_primer_pago
+      } = params;
+
+      // 1. Validar cliente
+      const cliente = db.prepare('SELECT * FROM clientes WHERE id = ?').get(cliente_id);
+      if (!cliente) throw new Error('Cliente no encontrado.');
+      if (cliente.estado !== 'Activo') throw new Error('El cliente no se encuentra en estado Activo.');
+
+      // 2. Validar límite de crédito (excluyendo préstamos que se estén cancelando por renovación)
+      const excluirIds = Array.isArray(params.excluirPrestamosIds) ? params.excluirPrestamosIds : [];
+      let queryDeuda = "SELECT COALESCE(SUM(capital_pendiente), 0) as deuda FROM prestamos WHERE cliente_id = ? AND estado = 'Activo'";
+      const paramsDeuda = [cliente_id];
+      if (excluirIds.length > 0) {
+        queryDeuda += ` AND id NOT IN (${excluirIds.map(() => '?').join(',')})`;
+        paramsDeuda.push(...excluirIds);
+      }
+      const deuda = db.prepare(queryDeuda).get(...paramsDeuda);
+      const deudaActual = deuda ? deuda.deuda : 0;
+      const disponible = Math.max(0, cliente.limite_credito - deudaActual);
+      if (Number(monto) > disponible) {
+        throw new Error(`El monto ($${Number(monto).toLocaleString()}) excede el límite de crédito disponible del cliente ($${disponible.toLocaleString()}).`);
+      }
+
+      // 3. Ejecutar cálculo
+      const tipoPlazo = db.prepare('SELECT * FROM tipos_plazo WHERE id = ?').get(tipo_plazo_id);
+      const tipoAmort = db.prepare('SELECT * FROM tipos_amortizacion WHERE id = ?').get(tipo_amortizacion_id);
+
+      const fPrimerPago = fecha_primer_pago || calcularFechaPrimerPagoDefecto(
+        fecha_apertura,
+        tipoPlazo.codigo,
+        tipoPlazo.dias,
+        Boolean(incluye_sabado),
+        Boolean(incluye_domingo)
+      );
+
+      const proyeccion = generarTablaAmortizacion({
+        monto: Number(monto),
+        plazo: Number(plazo),
+        tasa: Number(tasa),
+        codigoPlazo: tipoPlazo.codigo,
+        diasPeriodo: tipoPlazo.dias,
+        codigoAmortizacion: tipoAmort.codigo,
+        incluyeSabado: Boolean(incluye_sabado),
+        incluyeDomingo: Boolean(incluye_domingo),
+        seguroTipo: seguro_tipo,
+        seguroMonto: Number(seguro_monto),
+        gastoCierre: Number(gasto_cierre),
+        gastoCierreFinanciado: Boolean(gasto_cierre_financiado),
+        fechaPrimerPago: fPrimerPago
+      });
+
+      const numeroPrestamo = this.generarSiguienteNumero();
+
+      // 4. Insertar cabecera
+      const insertCabecera = db.prepare(`
+        INSERT INTO prestamos (
+          numero, cliente_id, tipo_prestamo_id, monto, plazo, tasa,
+          tipo_plazo_id, tipo_amortizacion_id, incluye_sabado, incluye_domingo,
+          tipo_mora, valor_mora, seguro_tipo, seguro_monto, gasto_cierre,
+          gasto_cierre_financiado, desembolso, fecha_apertura, fecha_primer_pago,
+          capital_pendiente, balance_total, estado, usuario_creacion
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, 'Activo', ?
+        )
+      `);
+
+      const res = insertCabecera.run(
+        numeroPrestamo,
+        cliente_id,
+        tipo_prestamo_id,
+        Number(monto),
+        Number(plazo),
+        Number(tasa),
+        tipo_plazo_id,
+        tipo_amortizacion_id,
+        incluye_sabado ? 1 : 0,
+        incluye_domingo ? 1 : 0,
+        tipo_mora,
+        Number(valor_mora),
+        seguro_tipo,
+        Number(seguro_monto),
+        Number(gasto_cierre),
+        gasto_cierre_financiado ? 1 : 0,
+        proyeccion.desembolso,
+        fecha_apertura,
+        fPrimerPago,
+        Number(monto),
+        proyeccion.totalPagar,
+        usuario
+      );
+
+      const prestamoId = Number(res.lastInsertRowid);
+
+      // 5. Insertar cuotas
+      // En saldo fijo: solo se inserta la primera cuota en apertura
+      const cuotasAInsertar = tipoAmort.codigo === 'fijo' 
+        ? [proyeccion.cuotas[0]] 
+        : proyeccion.cuotas;
+
+      const insertCuota = db.prepare(`
+        INSERT INTO prestamos_cuotas (
+          prestamo_id, numero_cuota, fecha_pago, capital, interes,
+          seguro, gasto_cierre, mora_acumulada, valor_cuota,
+          capital_pagado, interes_pagado, seguro_pagado, gasto_cierre_pagado, mora_pagada,
+          balance, estado
+        ) VALUES (
+          ?, ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          0, 0, 0, 0, 0,
+          ?, 'Pendiente'
+        )
+      `);
+
+      for (const c of cuotasAInsertar) {
+        insertCuota.run(
+          prestamoId,
+          c.numero_cuota,
+          c.fecha_pago,
+          c.capital,
+          c.interes,
+          c.seguro,
+          c.gasto_cierre,
+          c.mora_acumulada,
+          c.valor_cuota,
+          c.balance
+        );
+      }
+
+      return this.getById(prestamoId);
+    });
+  },
+
+  /**
+   * Obtiene un préstamo por ID con sus cuotas y cliente
+   */
+  getById(id) {
+    const prestamo = db.prepare(`
+      SELECT p.*,
+             c.nombres as cliente_nombres,
+             c.apellidos as cliente_apellidos,
+             c.numero_documento as cliente_documento,
+             c.correo as cliente_correo,
+             c.direccion as cliente_direccion,
+             (SELECT numero FROM clientes_telefonos WHERE cliente_id = c.id AND principal = 1 LIMIT 1) as cliente_telefono,
+             tp.nombre as tipo_prestamo_nombre,
+             tpl.nombre as tipo_plazo_nombre,
+             tpl.codigo as tipo_plazo_codigo,
+             tpl.dias as tipo_plazo_dias,
+             ta.nombre as tipo_amortizacion_nombre,
+             ta.codigo as tipo_amortizacion_codigo
+      FROM prestamos p
+      JOIN clientes c ON p.cliente_id = c.id
+      JOIN tipos_prestamo tp ON p.tipo_prestamo_id = tp.id
+      JOIN tipos_plazo tpl ON p.tipo_plazo_id = tpl.id
+      JOIN tipos_amortizacion ta ON p.tipo_amortizacion_id = ta.id
+      WHERE p.id = ?
+    `).get(id);
+
+    if (!prestamo) return null;
+
+    // Actualizar estado de cuotas vencidas y mora dinámica
+    const hoyStr = new Date().toISOString().split('T')[0];
+    const cuotas = db.prepare(`
+      SELECT * FROM prestamos_cuotas 
+      WHERE prestamo_id = ? 
+      ORDER BY numero_cuota ASC
+    `).all(id);
+
+    let moraTotalPendiente = 0;
+    const cuotasProcesadas = cuotas.map(c => {
+      let moraSugerida = c.mora_acumulada;
+      let estadoActual = c.estado;
+
+      // Si no está totalmente pagada y la fecha de pago ya pasó
+      if (c.estado !== 'Pagada' && c.fecha_pago < hoyStr) {
+        if (c.mora_acumulada === 0) {
+          moraSugerida = calcularMoraCuota(c, prestamo.tipo_mora, prestamo.valor_mora, hoyStr);
+        }
+        if (estadoActual === 'Pendiente') {
+          estadoActual = 'Vencida';
+        }
+      }
+
+      const moraPendienteCuota = Math.max(0, moraSugerida - (c.mora_pagada || 0));
+      moraTotalPendiente += moraPendienteCuota;
+
+      return {
+        ...c,
+        mora_acumulada: moraSugerida,
+        mora_pendiente: moraPendienteCuota,
+        estado: estadoActual
+      };
+    });
+
+    prestamo.cuotas = cuotasProcesadas;
+    prestamo.mora_pendiente = Number(moraTotalPendiente.toFixed(2));
+
+    // Recibos aplicados
+    prestamo.recibos = db.prepare(`
+      SELECT r.* 
+      FROM recibos_ingreso r 
+      WHERE r.prestamo_id = ? 
+      ORDER BY r.id DESC
+    `).all(id);
+
+    return prestamo;
+  },
+
+  /**
+   * Lista préstamos con filtros para consultas y modales
+   */
+  getAll({ search = '', estado = '', cliente_id = null, limit = 100 } = {}) {
+    let query = `
+      SELECT p.*,
+             c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
+             c.numero_documento as cliente_documento,
+             tp.nombre as tipo_prestamo_nombre,
+             tpl.nombre as tipo_plazo_nombre,
+             ta.nombre as tipo_amortizacion_nombre
+      FROM prestamos p
+      JOIN clientes c ON p.cliente_id = c.id
+      JOIN tipos_prestamo tp ON p.tipo_prestamo_id = tp.id
+      JOIN tipos_plazo tpl ON p.tipo_plazo_id = tpl.id
+      JOIN tipos_amortizacion ta ON p.tipo_amortizacion_id = ta.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (search.trim()) {
+      const term = `%${search.trim()}%`;
+      query += ` AND (p.numero LIKE ? OR c.numero_documento LIKE ? OR c.nombres LIKE ? OR c.apellidos LIKE ?)`;
+      params.push(term, term, term, term);
+    }
+
+    if (estado) {
+      query += ` AND p.estado = ?`;
+      params.push(estado);
+    }
+
+    if (cliente_id) {
+      query += ` AND p.cliente_id = ?`;
+      params.push(cliente_id);
+    }
+
+    query += ` ORDER BY p.id DESC LIMIT ?`;
+    params.push(limit);
+
+    return db.prepare(query).all(...params);
+  }
+};

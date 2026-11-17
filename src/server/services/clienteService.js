@@ -1,0 +1,340 @@
+import { db, runInTransaction } from '../db/database.js';
+import { validarDocumento, validarTelefono } from '../utils/validators.js';
+
+export const clienteService = {
+  /**
+   * Obtiene todos los clientes (con filtros opcionales de búsqueda y estado)
+   */
+  getAll({ search = '', estado = '', limit = 100 } = {}) {
+    let query = `
+      SELECT c.*, 
+             td.nombre as tipo_documento_nombre, 
+             n.nombre as nacionalidad_nombre,
+             g.nombres as garante_nombres,
+             g.apellidos as garante_apellidos,
+             g.numero_documento as garante_documento,
+             (SELECT numero FROM clientes_telefonos WHERE cliente_id = c.id AND principal = 1 LIMIT 1) as telefono_principal,
+             (SELECT COUNT(*) FROM prestamos WHERE cliente_id = c.id AND estado = 'Activo') as prestamos_activos,
+             (SELECT COALESCE(SUM(capital_pendiente), 0) FROM prestamos WHERE cliente_id = c.id AND estado = 'Activo') as deuda_actual
+      FROM clientes c
+      JOIN tipos_documento td ON c.tipo_documento_id = td.id
+      JOIN nacionalidades n ON c.nacionalidad_id = n.id
+      LEFT JOIN clientes g ON c.id_garante = g.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (search.trim()) {
+      const term = `%${search.trim()}%`;
+      query += ` AND (c.numero_documento LIKE ? OR c.nombres LIKE ? OR c.apellidos LIKE ? OR c.correo LIKE ?)`;
+      params.push(term, term, term, term);
+    }
+
+    if (estado) {
+      query += ` AND c.estado = ?`;
+      params.push(estado);
+    }
+
+    query += ` ORDER BY c.id DESC LIMIT ?`;
+    params.push(limit);
+
+    return db.prepare(query).all(...params);
+  },
+
+  /**
+   * Obtiene un cliente por su ID con todas sus relaciones
+   */
+  getById(id) {
+    const cliente = db.prepare(`
+      SELECT c.*, 
+             td.nombre as tipo_documento_nombre, 
+             n.nombre as nacionalidad_nombre
+      FROM clientes c
+      JOIN tipos_documento td ON c.tipo_documento_id = td.id
+      JOIN nacionalidades n ON c.nacionalidad_id = n.id
+      WHERE c.id = ?
+    `).get(id);
+
+    if (!cliente) return null;
+
+    // Calcular disponible crediticio
+    const deuda = db.prepare(`
+      SELECT COALESCE(SUM(capital_pendiente), 0) as total_deuda
+      FROM prestamos 
+      WHERE cliente_id = ? AND estado = 'Activo'
+    `).get(id);
+
+    cliente.credito_utilizado = deuda ? deuda.total_deuda : 0;
+    cliente.credito_disponible = Math.max(0, cliente.limite_credito - cliente.credito_utilizado);
+
+    // Relaciones
+    cliente.telefonos = db.prepare('SELECT * FROM clientes_telefonos WHERE cliente_id = ?').all(id);
+    cliente.familiares = db.prepare('SELECT * FROM clientes_familiares WHERE cliente_id = ?').all(id);
+    cliente.laborales = db.prepare('SELECT * FROM clientes_laborales WHERE cliente_id = ?').get(id) || null;
+    cliente.referencias = db.prepare('SELECT * FROM clientes_referencias WHERE cliente_id = ?').all(id);
+
+    // Garante actual si tiene
+    if (cliente.id_garante) {
+      cliente.garante = this.getById(cliente.id_garante);
+    } else {
+      cliente.garante = null;
+    }
+
+    return cliente;
+  },
+
+  /**
+   * Búsqueda por número de documento (para búsqueda en tiempo real e inversa)
+   */
+  findByDocumento(numeroDocumento) {
+    if (!numeroDocumento) return null;
+    const cleanDoc = numeroDocumento.trim();
+
+    // Búsqueda directa o por dígitos
+    const row = db.prepare(`
+      SELECT id FROM clientes WHERE numero_documento = ? OR REPLACE(REPLACE(numero_documento, '-', ''), ' ', '') = ?
+    `).get(cleanDoc, cleanDoc.replace(/\D/g, ''));
+
+    if (!row) return null;
+    return this.getById(row.id);
+  },
+
+  /**
+   * Guarda o actualiza un cliente con todas sus sub-entidades de manera atómica
+   */
+  save(data, usuario = 'admin') {
+    return runInTransaction(() => {
+      // 1. Validar documento
+      const validDoc = validarDocumento(data.tipo_documento_id, data.numero_documento);
+      if (!validDoc.valido) {
+        throw new Error(validDoc.error);
+      }
+      const numDoc = validDoc.formateado;
+
+      // 2. Verificar unicidad de documento si es nuevo o si cambió
+      const existing = db.prepare('SELECT id FROM clientes WHERE numero_documento = ?').get(numDoc);
+      if (existing && (!data.id || existing.id !== Number(data.id))) {
+        throw new Error(`Ya existe un cliente o garante registrado con el documento ${numDoc}.`);
+      }
+
+      // 3. Validar garante
+      let garanteId = data.id_garante ? Number(data.id_garante) : null;
+      if (data.garante_datos && !garanteId) {
+        // Si se enviaron datos completos de un nuevo garante
+        const gDoc = validarDocumento(data.garante_datos.tipo_documento_id, data.garante_datos.numero_documento);
+        if (!gDoc.valido) {
+          throw new Error(`Documento del garante inválido: ${gDoc.error}`);
+        }
+        if (gDoc.formateado === numDoc) {
+          throw new Error('El garante no puede tener el mismo documento del cliente.');
+        }
+
+        const existingGarante = db.prepare('SELECT id FROM clientes WHERE numero_documento = ?').get(gDoc.formateado);
+        if (existingGarante) {
+          garanteId = existingGarante.id;
+        } else {
+          // Crear al garante como registro de cliente/persona
+          const insertGarante = db.prepare(`
+            INSERT INTO clientes (
+              tipo_documento_id, numero_documento, nombres, apellidos, nacionalidad_id,
+              fecha_nacimiento, estado_civil, correo, direccion, referencia_direccion,
+              limite_credito, clasificacion, estado, usuario_creacion
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Activo', ?)
+          `);
+          const resG = insertGarante.run(
+            data.garante_datos.tipo_documento_id || 1,
+            gDoc.formateado,
+            data.garante_datos.nombres,
+            data.garante_datos.apellidos,
+            data.garante_datos.nacionalidad_id || 1,
+            data.garante_datos.fecha_nacimiento || '1990-01-01',
+            data.garante_datos.estado_civil || 'Soltero',
+            data.garante_datos.correo || null,
+            data.garante_datos.direccion || 'Dirección registrada por garante',
+            data.garante_datos.referencia_direccion || '',
+            data.garante_datos.limite_credito || 50000,
+            data.garante_datos.clasificacion || 'Bueno',
+            usuario
+          );
+          garanteId = Number(resG.lastInsertRowid);
+
+          // Si el garante trajo teléfono
+          if (data.garante_datos.telefono) {
+            db.prepare(`
+              INSERT INTO clientes_telefonos (cliente_id, tipo, numero, principal)
+              VALUES (?, 'celular', ?, 1)
+            `).run(garanteId, data.garante_datos.telefono);
+          }
+        }
+      }
+
+      if (data.id && garanteId && Number(data.id) === garanteId) {
+        throw new Error('Un cliente no puede ser su propio garante.');
+      }
+
+      let clienteId = data.id ? Number(data.id) : null;
+
+      if (!clienteId) {
+        // INSERT
+        const insertStmt = db.prepare(`
+          INSERT INTO clientes (
+            tipo_documento_id, numero_documento, nombres, apellidos, nacionalidad_id,
+            fecha_nacimiento, estado_civil, correo, direccion, referencia_direccion,
+            limite_credito, clasificacion, id_garante, estado, usuario_creacion
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+
+        const result = insertStmt.run(
+          data.tipo_documento_id,
+          numDoc,
+          data.nombres.trim(),
+          data.apellidos.trim(),
+          data.nacionalidad_id,
+          data.fecha_nacimiento,
+          data.estado_civil,
+          data.correo ? data.correo.trim() : null,
+          data.direccion.trim(),
+          data.referencia_direccion ? data.referencia_direccion.trim() : null,
+          Number(data.limite_credito) || 0,
+          data.clasificacion || 'Bueno',
+          garanteId,
+          data.estado || 'Activo',
+          usuario
+        );
+        clienteId = Number(result.lastInsertRowid);
+      } else {
+        // UPDATE
+        const updateStmt = db.prepare(`
+          UPDATE clientes SET
+            tipo_documento_id = ?,
+            numero_documento = ?,
+            nombres = ?,
+            apellidos = ?,
+            nacionalidad_id = ?,
+            fecha_nacimiento = ?,
+            estado_civil = ?,
+            correo = ?,
+            direccion = ?,
+            referencia_direccion = ?,
+            limite_credito = ?,
+            clasificacion = ?,
+            id_garante = ?,
+            estado = ?
+          WHERE id = ?
+        `);
+
+        updateStmt.run(
+          data.tipo_documento_id,
+          numDoc,
+          data.nombres.trim(),
+          data.apellidos.trim(),
+          data.nacionalidad_id,
+          data.fecha_nacimiento,
+          data.estado_civil,
+          data.correo ? data.correo.trim() : null,
+          data.direccion.trim(),
+          data.referencia_direccion ? data.referencia_direccion.trim() : null,
+          Number(data.limite_credito) || 0,
+          data.clasificacion || 'Bueno',
+          garanteId,
+          data.estado || 'Activo',
+          clienteId
+        );
+      }
+
+      // Vincular en clientes_garantes si hay garante
+      if (garanteId) {
+        db.prepare('DELETE FROM clientes_garantes WHERE cliente_id = ?').run(clienteId);
+        db.prepare(`
+          INSERT INTO clientes_garantes (cliente_id, garante_id)
+          VALUES (?, ?)
+        `).run(clienteId, garanteId);
+      }
+
+      // Guardar Teléfonos
+      if (Array.isArray(data.telefonos)) {
+        db.prepare('DELETE FROM clientes_telefonos WHERE cliente_id = ?').run(clienteId);
+        const insertTel = db.prepare(`
+          INSERT INTO clientes_telefonos (cliente_id, tipo, numero, principal)
+          VALUES (?, ?, ?, ?)
+        `);
+        data.telefonos.forEach((tel, idx) => {
+          if (tel.numero && tel.numero.trim()) {
+            insertTel.run(
+              clienteId,
+              tel.tipo || 'celular',
+              tel.numero.trim(),
+              tel.principal || (idx === 0 ? 1 : 0)
+            );
+          }
+        });
+      }
+
+      // Guardar Datos Laborales
+      if (data.laborales && data.laborales.empresa) {
+        db.prepare('DELETE FROM clientes_laborales WHERE cliente_id = ?').run(clienteId);
+        db.prepare(`
+          INSERT INTO clientes_laborales (
+            cliente_id, empresa, cargo_ocupacion, tiempo_laborando, sueldo, telefono_empresa, direccion_empresa
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          clienteId,
+          data.laborales.empresa.trim(),
+          data.laborales.cargo_ocupacion ? data.laborales.cargo_ocupacion.trim() : '',
+          data.laborales.tiempo_laborando ? data.laborales.tiempo_laborando.trim() : '',
+          Number(data.laborales.sueldo) || 0,
+          data.laborales.telefono_empresa ? data.laborales.telefono_empresa.trim() : '',
+          data.laborales.direccion_empresa ? data.laborales.direccion_empresa.trim() : ''
+        );
+      }
+
+      // Guardar Referencias Personales (3 referencias)
+      if (Array.isArray(data.referencias)) {
+        db.prepare('DELETE FROM clientes_referencias WHERE cliente_id = ?').run(clienteId);
+        const insertRef = db.prepare(`
+          INSERT INTO clientes_referencias (cliente_id, nombre, telefono)
+          VALUES (?, ?, ?)
+        `);
+        data.referencias.forEach(ref => {
+          if (ref.nombre && ref.nombre.trim()) {
+            insertRef.run(clienteId, ref.nombre.trim(), ref.telefono ? ref.telefono.trim() : '');
+          }
+        });
+      }
+
+      // Guardar Familiares
+      if (Array.isArray(data.familiares)) {
+        db.prepare('DELETE FROM clientes_familiares WHERE cliente_id = ?').run(clienteId);
+        const insertFam = db.prepare(`
+          INSERT INTO clientes_familiares (cliente_id, tipo, nombre, parentesco, telefono, direccion)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `);
+        data.familiares.forEach(fam => {
+          if (fam.nombre && fam.nombre.trim()) {
+            insertFam.run(
+              clienteId,
+              fam.tipo || 'cercano',
+              fam.nombre.trim(),
+              fam.parentesco ? fam.parentesco.trim() : '',
+              fam.telefono ? fam.telefono.trim() : '',
+              fam.direccion ? fam.direccion.trim() : ''
+            );
+          }
+        });
+      }
+
+      return this.getById(clienteId);
+    });
+  },
+
+  /**
+   * Cambia el estado de un cliente (Inactivación lógica - Nunca se elimina)
+   */
+  setEstado(id, estado) {
+    if (!['Activo', 'Inactivo'].includes(estado)) {
+      throw new Error('Estado inválido.');
+    }
+    db.prepare('UPDATE clientes SET estado = ? WHERE id = ?').run(estado, id);
+    return { success: true, id, estado };
+  }
+};

@@ -1,0 +1,31 @@
+{
+  "name": "sistema-gestion-prestamos",
+  "version": "1.0.0",
+  "description": "Sistema completo para la gestión de préstamos personales, clientes, garantes, amortizaciones, recibos y renovaciones.",
+  "type": "module",
+  "scripts": {
+    "dev:server": "node --watch src/server/index.js",
+    "dev:client": "vite",
+    "dev": "concurrently \"node --watch src/server/index.js\" \"vite\"",
+    "build": "vite build",
+    "test": "node test/run_tests.js",
+    "start": "node src/server/index.js",
+    "seed": "node database/seed.js"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "lucide-react": "^1.16.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.0.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "tailwindcss": "^4.0.0",
+    "vite": "^6.2.0"
+  }
+}

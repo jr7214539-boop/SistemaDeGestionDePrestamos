@@ -1,0 +1,62 @@
+import express from 'express';
+import cors from 'cors';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import apiRoutes from './routes/api.js';
+import { initDatabase } from './db/database.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+// Middlewares
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:3001'
+];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Permitir solicitudes sin origen (como apps móviles, curl, o mismo origen)
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS policy: El origen ${origin} no tiene acceso autorizado.`));
+  },
+  credentials: true
+}));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Inicializar la base de datos relacional y datos de prueba
+try {
+  initDatabase();
+} catch (error) {
+  console.error('[DB] Error inicializando base de datos:', error);
+}
+
+// Rutas de API
+app.use('/api', apiRoutes);
+
+// Servir frontend en producción si existe la carpeta dist
+const distPath = path.resolve(__dirname, '../../dist');
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get('*', (req, res) => {
+    if (!req.path.startsWith('/api')) {
+      res.sendFile(path.resolve(distPath, 'index.html'));
+    }
+  });
+}
+
+app.listen(PORT, () => {
+  console.log(`[SGP] Servidor backend ejecutándose en: http://localhost:${PORT}`);
+  console.log(`[SGP] API disponible en: http://localhost:${PORT}/api`);
+});
