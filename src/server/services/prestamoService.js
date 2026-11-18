@@ -375,7 +375,12 @@ export const prestamoService = {
              c.numero_documento as cliente_documento,
              tp.nombre as tipo_prestamo_nombre,
              tpl.nombre as tipo_plazo_nombre,
-             ta.nombre as tipo_amortizacion_nombre
+             ta.nombre as tipo_amortizacion_nombre,
+             (
+               SELECT MIN(pc.fecha_pago)
+               FROM prestamos_cuotas pc
+               WHERE pc.prestamo_id = p.id AND pc.estado != 'Pagada'
+             ) as proxima_fecha_pago
       FROM prestamos p
       JOIN clientes c ON p.cliente_id = c.id
       JOIN tipos_prestamo tp ON p.tipo_prestamo_id = tp.id

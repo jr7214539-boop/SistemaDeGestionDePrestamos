@@ -151,8 +151,27 @@ router.get('/dashboard', requireAuth, (req, res) => {
       WHERE estado != 'Pagada' AND fecha_pago < ?
     `).get(hoyStr);
 
+    const cobradoHoy = db.prepare(`
+      SELECT COALESCE(SUM(monto_recibido), 0) as total
+      FROM recibos_ingreso
+      WHERE estado = 'Activo' AND fecha = ?
+    `).get(hoyStr).total;
+
+    const vencidasRecientes = db.prepare(`
+      SELECT pc.id, pc.fecha_pago,
+             MAX(0, pc.valor_cuota - pc.capital_pagado - pc.interes_pagado) as monto_pendiente,
+             p.numero,
+             c.nombres || ' ' || c.apellidos as cliente_nombre_completo
+      FROM prestamos_cuotas pc
+      JOIN prestamos p ON p.id = pc.prestamo_id
+      JOIN clientes c ON c.id = p.cliente_id
+      WHERE pc.estado != 'Pagada' AND pc.fecha_pago < ?
+      ORDER BY pc.fecha_pago ASC, pc.id ASC
+      LIMIT 3
+    `).all(hoyStr);
+
     // Préstamos recientes
-    const recientes = prestamoService.getAll({ limit: 5 });
+    const recientes = prestamoService.getAll({ limit: 10 });
 
     // Recibos recientes
     const recibosRecientes = reciboService.getAll({ limit: 5 });
@@ -165,8 +184,10 @@ router.get('/dashboard', requireAuth, (req, res) => {
         carteraActiva: prestamosActivos.cartera,
         totalPrestado,
         totalCobrado,
+        totalCobradoHoy: cobradoHoy,
         cuotasVencidasCount: vencidas.count,
         montoVencido: vencidas.monto,
+        cuotasVencidasRecientes: vencidasRecientes,
         prestamosRecientes: recientes,
         recibosRecientes
       }

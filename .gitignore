@@ -6,3 +6,4 @@ database/prestamos.sqlite-shm
 database/prestamos_test.sqlite*
 .DS_Store
 *.log
+.vscode/
