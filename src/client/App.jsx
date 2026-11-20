@@ -130,9 +130,9 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col font-sans text-slate-800 selection:bg-indigo-500 selection:text-white pt-3 sm:pt-4">
       {/* =========================================================================
-          BARRA DE NAVEGACIÓN SUPERIOR FLOTANTE ELEVADA
+          BARRA DE NAVEGACIÓN SUPERIOR FLOTANTE FIJA ARRIBA (GLASSMORPHIC DOCK)
           ========================================================================= */}
-      <header className="sticky top-3.5 z-40 max-w-7xl mx-auto px-3 sm:px-6 w-full no-print mb-6">
+      <header className="fixed top-2.5 sm:top-3.5 left-0 right-0 z-50 max-w-7xl mx-auto px-3 sm:px-6 w-full no-print">
         <div className="floating-navbar h-16 px-3 sm:px-5 flex items-center justify-between gap-3">
           {/* Brand: Nexo Crédito */}
           <button 
@@ -230,7 +230,7 @@ export function App() {
         </div>
 
         {/* Barra de Navegación Flotante Móvil (< md) */}
-        <div className="md:hidden flex overflow-x-auto mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none">
+        <div className="md:hidden flex overflow-x-auto mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none shadow-md">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentView === item.id;
@@ -254,9 +254,9 @@ export function App() {
       </header>
 
       {/* =========================================================================
-          CONTENEDOR PRINCIPAL DE VISTA
+          CONTENEDOR PRINCIPAL DE VISTA (CON MARGEN SUPERIOR PARA COMPENSAR BARRA FIJA)
           ========================================================================= */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pb-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-32 sm:pt-28 md:pt-24 pb-12">
         {renderView()}
       </main>
 
