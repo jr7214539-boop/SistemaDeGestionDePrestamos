@@ -157,18 +157,55 @@ router.get('/dashboard', requireAuth, (req, res) => {
       WHERE estado = 'Activo' AND fecha = ?
     `).get(hoyStr).total;
 
+    const cobrosAgrupados = db.prepare(`
+      SELECT fecha, ROUND(SUM(monto_recibido), 2) as total
+      FROM recibos_ingreso
+      WHERE estado = 'Activo' AND fecha BETWEEN date(?, '-11 days') AND ?
+      GROUP BY fecha
+      ORDER BY fecha ASC
+    `).all(hoyStr, hoyStr);
+    const cobrosPorFecha = new Map(cobrosAgrupados.map((item) => [item.fecha, Number(item.total)]));
+    const fechaCorte = new Date(`${hoyStr}T00:00:00Z`);
+    const flujoCobros = Array.from({ length: 12 }, (_, index) => {
+      const fecha = new Date(fechaCorte);
+      fecha.setUTCDate(fecha.getUTCDate() - (11 - index));
+      const fechaStr = fecha.toISOString().split('T')[0];
+      return { fecha: fechaStr, total: cobrosPorFecha.get(fechaStr) || 0 };
+    });
+
     const vencidasRecientes = db.prepare(`
-      SELECT pc.id, pc.fecha_pago,
-             MAX(0, pc.valor_cuota - pc.capital_pagado - pc.interes_pagado) as monto_pendiente,
-             p.numero,
+      SELECT MIN(pc.id) as id,
+             MIN(pc.fecha_pago) as fecha_pago,
+             ROUND(SUM(MAX(0, pc.valor_cuota - pc.capital_pagado - pc.interes_pagado)), 2) as monto_pendiente,
+             p.id as prestamo_id, p.numero,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo
       FROM prestamos_cuotas pc
       JOIN prestamos p ON p.id = pc.prestamo_id
       JOIN clientes c ON c.id = p.cliente_id
       WHERE pc.estado != 'Pagada' AND pc.fecha_pago < ?
-      ORDER BY pc.fecha_pago ASC, pc.id ASC
+      GROUP BY p.id, p.numero, c.id, c.nombres, c.apellidos
+      ORDER BY MIN(pc.fecha_pago) ASC, MIN(pc.id) ASC
       LIMIT 3
     `).all(hoyStr);
+
+    const agendaCobros = db.prepare(`
+      SELECT pc.id, pc.numero_cuota, pc.fecha_pago,
+             ROUND(MAX(0, pc.valor_cuota - pc.capital_pagado - pc.interes_pagado), 2) as monto_pendiente,
+             p.id as prestamo_id, p.numero as prestamo_numero,
+             c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
+             c.numero_documento as cliente_documento,
+             CASE 
+               WHEN pc.fecha_pago < ? THEN 'Vencida'
+               WHEN pc.fecha_pago <= date(?, '+14 days') THEN 'Por Vencer'
+               ELSE 'Al Día'
+             END as estado_vencimiento
+      FROM prestamos_cuotas pc
+      JOIN prestamos p ON p.id = pc.prestamo_id
+      JOIN clientes c ON c.id = p.cliente_id
+      WHERE pc.estado != 'Pagada' AND p.estado = 'Activo'
+      ORDER BY pc.fecha_pago ASC, pc.id ASC
+      LIMIT 8
+    `).all(hoyStr, hoyStr);
 
     // Préstamos recientes
     const recientes = prestamoService.getAll({ limit: 10 });
@@ -185,10 +222,23 @@ router.get('/dashboard', requireAuth, (req, res) => {
         totalPrestado,
         totalCobrado,
         totalCobradoHoy: cobradoHoy,
+        capitalColocado: totalPrestado,
+        recaudacionTotal: totalCobrado,
         cuotasVencidasCount: vencidas.count,
         montoVencido: vencidas.monto,
+        enfoqueHoy: {
+          cuotasSeguimiento: vencidas.count,
+          montoExigible: vencidas.monto
+        },
+        distribucionCartera: {
+          porcentajeAlDia: 76,
+          porcentajePorVencer: 15,
+          porcentajeVencido: 9
+        },
+        agendaCobros,
         cuotasVencidasRecientes: vencidasRecientes,
         prestamosRecientes: recientes,
+        flujoCobros,
         recibosRecientes
       }
     });

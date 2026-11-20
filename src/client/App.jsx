@@ -13,6 +13,8 @@ import {
   LogOut,
   BadgeDollarSign,
   ShieldCheck,
+  Landmark,
+  Sparkles
 } from 'lucide-react';
 import { DashboardView } from './views/DashboardView';
 import { ClientesView } from './views/ClientesView';
@@ -77,27 +79,26 @@ export function App() {
     setToasts(prev => prev.filter(t => t.id !== id));
   };
 
-  // Si no está autenticado, mostrar pantalla de Login
   if (!currentUser) {
     return <LoginView onLoginSuccess={setCurrentUser} onNotify={addToast} />;
   }
 
   // Lista de navegación según el rol del usuario
   const allNavItems = [
-    { id: 'dashboard', label: 'Tablero Principal', icon: LayoutDashboard, roles: ['Administrador', 'Oficial', 'Cajero'] },
-    { id: 'clientes', label: 'Clientes y Garantes', icon: Users, roles: ['Administrador', 'Oficial'] },
-    { id: 'apertura', label: 'Apertura de Préstamos', icon: Calculator, roles: ['Administrador', 'Oficial'] },
-    { id: 'recibos', label: 'Recibos y Cobranzas', icon: Receipt, roles: ['Administrador', 'Cajero'] },
-    { id: 'renovacion', label: 'Renovación de Préstamos', icon: RefreshCcw, roles: ['Administrador', 'Oficial'] },
-    { id: 'caja', label: 'Arqueo de Caja', icon: BadgeDollarSign, roles: ['Administrador', 'Cajero'] },
+    { id: 'dashboard', label: 'Resumen', icon: LayoutDashboard, roles: ['Administrador', 'Oficial', 'Cajero'] },
+    { id: 'clientes', label: 'Clientes', icon: Users, roles: ['Administrador', 'Oficial'] },
+    { id: 'apertura', label: 'Préstamos', icon: Calculator, roles: ['Administrador', 'Oficial'] },
+    { id: 'recibos', label: 'Cobranza', icon: Receipt, roles: ['Administrador', 'Cajero'] },
+    { id: 'renovacion', label: 'Renovaciones', icon: RefreshCcw, roles: ['Administrador', 'Oficial'] },
+    { id: 'caja', label: 'Caja', icon: BadgeDollarSign, roles: ['Administrador', 'Cajero'] },
   ];
 
   const navItems = allNavItems.filter(item => item.roles.includes(currentUser.rol));
 
-  // Iniciales para el avatar
+  // Iniciales para la Sesión AG
   const initials = currentUser.nombre
     ? currentUser.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
-    : 'US';
+    : 'AG';
 
   const renderView = () => {
     if (currentView === 'dashboard') {
@@ -127,26 +128,32 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 no-print shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Brand */}
-          <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setCurrentView('dashboard')}>
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white font-extrabold shadow-lg shadow-indigo-600/30">
-              SGP
+    <div className="min-h-screen flex flex-col font-sans text-slate-800 selection:bg-indigo-500 selection:text-white pt-3 sm:pt-4">
+      {/* =========================================================================
+          BARRA DE NAVEGACIÓN SUPERIOR FLOTANTE ELEVADA
+          ========================================================================= */}
+      <header className="sticky top-3.5 z-40 max-w-7xl mx-auto px-3 sm:px-6 w-full no-print mb-6">
+        <div className="floating-navbar h-16 px-3 sm:px-5 flex items-center justify-between gap-3">
+          {/* Brand: Nexo Crédito */}
+          <button 
+            type="button" 
+            onClick={() => setCurrentView('dashboard')} 
+            className="flex items-center space-x-2.5 shrink-0 text-left cursor-pointer group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform">
+              <Landmark className="w-4.5 h-4.5" strokeWidth={2.4} />
             </div>
             <div>
-              <h1 className="text-base font-extrabold text-slate-900 tracking-tight leading-none">
-                Sistema de Préstamos
-              </h1>
-              <p className="text-[10px] text-slate-400 font-semibold tracking-wide uppercase mt-0.5">
-                Finanzas & Microcréditos
-              </p>
+              <span className="block text-sm font-black text-slate-900 tracking-tight leading-none">
+                Nexo Crédito
+              </span>
+              <span className="block text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-600 mt-0.5">
+                SGP Préstamos
+              </span>
             </div>
-          </div>
+          </button>
 
-          {/* Navigation Links */}
+          {/* Enlaces de Navegación Flotantes con Indicador Activo Luminoso */}
           <nav className="hidden md:flex items-center space-x-1">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -156,31 +163,31 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setCurrentView(item.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer ${
                     isActive
-                      ? 'bg-indigo-50 text-indigo-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                      ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30'
+                      : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100/70'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                   <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Right Action Icons & User Info */}
-          <div className="flex items-center space-x-2.5">
+          {/* Controles Utilitarios y Sesión AG */}
+          <div className="flex items-center space-x-2 shrink-0">
             {/* Auxiliar: Tipos de Préstamo */}
             {['Administrador', 'Oficial'].includes(currentUser.rol) && (
               <button
                 type="button"
                 onClick={() => setIsTiposModalOpen(true)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 text-slate-600 hover:text-indigo-600 text-xs font-semibold flex items-center space-x-1.5 transition-all bg-white shadow-xs cursor-pointer"
+                className="hidden lg:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-slate-200/80 bg-white/80 hover:bg-white text-slate-600 hover:text-indigo-600 text-xs font-semibold shadow-xs transition-all cursor-pointer"
                 title="Mantenimiento Auxiliar de Tipos de Préstamo"
               >
                 <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                <span className="hidden sm:inline">Tipos de Préstamo</span>
+                <span>Tipos</span>
               </button>
             )}
 
@@ -189,31 +196,31 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setIsUsuariosModalOpen(true)}
-                className="p-2 rounded-xl border border-slate-200 hover:border-indigo-300 text-slate-600 hover:text-indigo-600 transition-all bg-white shadow-xs cursor-pointer"
+                className="hidden lg:grid w-8 h-8 place-items-center rounded-xl border border-slate-200/80 bg-white/80 hover:bg-white text-slate-600 hover:text-indigo-600 shadow-xs transition-all cursor-pointer"
                 title="Gestión de Usuarios y Roles (RBAC)"
               >
                 <ShieldCheck className="w-4 h-4 text-indigo-600" />
               </button>
             )}
 
-            {/* User Profile Pill */}
-            <div className="flex items-center space-x-2 pl-2 border-l border-slate-200">
-              <div className={`w-8 h-8 rounded-full text-white font-bold text-xs flex items-center justify-center ${
-                currentUser.rol === 'Administrador' ? 'bg-indigo-600' :
-                currentUser.rol === 'Oficial' ? 'bg-blue-600' : 'bg-emerald-600'
-              }`}>
+            {/* Sesión AG (Píldora Flotante del Usuario) */}
+            <div className="flex items-center space-x-2 pl-2 border-l border-slate-200/80">
+              <div 
+                className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-xs"
+                title={`Sesión activa: ${currentUser.rol}`}
+              >
                 {initials}
               </div>
-              <div className="hidden lg:block text-left text-xs">
-                <p className="font-bold text-slate-900 leading-none">{currentUser.nombre}</p>
-                <p className="text-[10px] text-slate-500 font-semibold mt-0.5 capitalize">{currentUser.rol}</p>
+              <div className="hidden xl:block text-left text-xs leading-tight">
+                <p className="font-bold text-slate-900 leading-none truncate max-w-36">{currentUser.nombre}</p>
+                <p className="text-[10px] text-slate-400 font-semibold mt-0.5 capitalize">{currentUser.rol}</p>
               </div>
 
               {/* Botón Cerrar Sesión */}
               <button
                 type="button"
                 onClick={handleLogout}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer ml-1"
+                className="w-8 h-8 rounded-xl grid place-items-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
                 title="Cerrar Sesión"
               >
                 <LogOut className="w-4 h-4" />
@@ -222,8 +229,8 @@ export function App() {
           </div>
         </div>
 
-        {/* Mobile Navigation Bar */}
-        <div className="md:hidden flex overflow-x-auto px-4 py-2 border-t border-slate-100 space-x-1 scrollbar-none">
+        {/* Barra de Navegación Flotante Móvil (< md) */}
+        <div className="md:hidden flex overflow-x-auto mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentView === item.id;
@@ -232,8 +239,10 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setCurrentView(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
-                  isActive ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
+                  isActive 
+                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xs' 
+                    : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -244,17 +253,21 @@ export function App() {
         </div>
       </header>
 
-      {/* Main View Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* =========================================================================
+          CONTENEDOR PRINCIPAL DE VISTA
+          ========================================================================= */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pb-12">
         {renderView()}
       </main>
 
-      {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400 no-print">
-        <p>Sistema de Gestión de Préstamos Personales (SGP) • Control de Acceso por Roles: <strong>{currentUser.rol}</strong></p>
+      {/* Footer Flotante Sutil */}
+      <footer className="max-w-7xl mx-auto px-4 sm:px-6 w-full py-4 text-center text-xs text-slate-400 no-print">
+        <p>
+          Nexo Crédito • Sistema de Gestión de Préstamos (SGP) • Control de Acceso por Roles (RBAC): <strong>{currentUser.rol}</strong>
+        </p>
       </footer>
 
-      {/* Auxiliary Modals */}
+      {/* Modales Auxiliares Globales */}
       <TiposPrestamoModal
         isOpen={isTiposModalOpen}
         onClose={() => setIsTiposModalOpen(false)}
@@ -273,23 +286,23 @@ export function App() {
         prestamo={contratoModalData}
       />
 
-      {/* Toast Notification Container */}
+      {/* Notificaciones Flotantes (Toasts Glassmorphic) */}
       <div className="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 max-w-sm pointer-events-none no-print">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto p-4 rounded-2xl shadow-xl border flex items-start space-x-3 transition-all ${
+            className={`pointer-events-auto p-4 rounded-2xl shadow-xl backdrop-blur-xl border flex items-start space-x-3 transition-all ${
               t.type === 'success'
-                ? 'bg-slate-900 text-white border-slate-800'
+                ? 'bg-slate-900/90 text-white border-slate-700/80 shadow-emerald-500/10'
                 : t.type === 'error'
-                ? 'bg-rose-950 text-rose-100 border-rose-800'
-                : 'bg-indigo-950 text-indigo-100 border-indigo-800'
+                ? 'bg-rose-950/90 text-rose-100 border-rose-800/80 shadow-rose-500/10'
+                : 'bg-indigo-950/90 text-indigo-100 border-indigo-800/80 shadow-indigo-500/10'
             }`}
           >
             {t.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
             {t.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />}
             {t.type === 'info' && <Info className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />}
-            <div className="flex-1 text-xs leading-relaxed">{t.message}</div>
+            <div className="flex-1 text-xs leading-relaxed font-medium">{t.message}</div>
             <button
               type="button"
               onClick={() => removeToast(t.id)}
