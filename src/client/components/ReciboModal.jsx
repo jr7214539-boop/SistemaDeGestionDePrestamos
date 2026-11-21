@@ -109,15 +109,15 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
   return (
     <>
       <Modal isOpen={isOpen} onClose={onClose} title={`Comprobante de Ingreso #${recibo.numero}`} maxWidth={formato === 'A4' ? 'max-w-4xl' : 'max-w-xl'}>
-        <div className="flex flex-col space-y-4">
-          {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 no-print">
+        <div className="flex flex-col">
+          {/* Action Toolbar (Fijo en el tope del modal para fácil acceso) */}
+          <div className="sticky -top-4 -mt-2 pt-2 bg-white/95 backdrop-blur-md z-10 flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100 no-print">
             {/* Format Switcher */}
             <div className="flex items-center rounded-xl bg-slate-100 p-1 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setFormato('POS80')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   formato === 'POS80'
                     ? 'bg-white text-indigo-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -128,7 +128,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={() => setFormato('A4')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   formato === 'A4'
                     ? 'bg-white text-indigo-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -143,7 +143,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={handlePrint}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs"
+                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer"
                 title="Imprimir Recibo"
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -152,7 +152,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={handleWhatsApp}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs"
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer"
                 title="Compartir por WhatsApp"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
@@ -161,7 +161,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={handleShare}
-                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center space-x-1.5 transition-all"
+                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer"
                 title="Compartir / Copiar"
               >
                 {copiedText ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
@@ -170,7 +170,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={handleOpenEmail}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-all"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer"
                 title="Enviar por Correo"
               >
                 <Mail className="w-3.5 h-3.5" />
@@ -179,11 +179,11 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
             </div>
           </div>
 
-          {/* Printable Area */}
-          <div className="overflow-y-auto max-h-[65vh] p-2 bg-slate-50 rounded-xl flex justify-center">
+          {/* Printable Area Container (Superficie completa sin recortes de altura) */}
+          <div className="w-full bg-slate-100/70 p-3 sm:p-6 rounded-2xl">
             {formato === 'POS80' ? (
               /* POS 80mm Format */
-              <div className="print-pos80 bg-white p-6 shadow-sm border border-slate-200 rounded-lg w-[320px] font-mono text-xs text-slate-800 leading-tight">
+              <div className="printable-document print-pos80 bg-white p-6 shadow-md border border-slate-200/90 rounded-2xl w-[330px] max-w-full mx-auto font-mono text-xs text-slate-800 leading-tight">
                 <div className="text-center pb-3 border-b border-dashed border-slate-300">
                   <h2 className="font-bold text-sm tracking-tight text-slate-900">SISTEMA DE GESTIÓN DE PRÉSTAMOS</h2>
                   <p className="text-[10px] text-slate-500">RNC: 1-01-99999-1</p>
@@ -290,7 +290,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               </div>
             ) : (
               /* A4 Corporate Format */
-              <div className="print-a4 bg-white p-8 shadow-sm border border-slate-200 rounded-lg w-full max-w-3xl text-slate-800 font-sans text-sm">
+              <div className="printable-document print-a4 bg-white p-8 sm:p-10 shadow-md border border-slate-200/90 rounded-2xl w-full max-w-3xl mx-auto text-slate-800 font-sans text-sm">
                 {/* Header */}
                 <div className="flex justify-between items-start pb-6 border-b-2 border-indigo-600">
                   <div>
@@ -334,7 +334,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
                 {/* Payment Breakdown Table */}
                 <div className="my-6">
                   <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Distribución del Pago Aplicado</h3>
-                  <table className="w-full text-left text-sm border-collapse border border-slate-200 rounded-lg overflow-hidden">
+                  <table className="w-full text-left text-sm border-collapse border border-slate-200 rounded-lg overflow-hidden bg-white">
                     <thead className="bg-slate-100 text-xs font-semibold text-slate-700 uppercase">
                       <tr>
                         <th className="py-2.5 px-3 border-b border-slate-200">Concepto</th>

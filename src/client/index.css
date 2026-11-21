@@ -140,6 +140,14 @@
   -webkit-backdrop-filter: blur(16px);
 }
 
+/* Documentos y Recibos Imprimibles (Opaque Blanco Puro y Sin Filtros) */
+.printable-document {
+  background-color: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-sizing: border-box;
+}
+
 .border-slate-200,
 .border-slate-200\/80,
 .border-slate-200\/90 {
@@ -181,6 +189,9 @@
     line-height: 1.25 !important;
     color: black !important;
     background: white !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
   }
 
   .print-a4 {
@@ -191,5 +202,8 @@
     font-size: 13px !important;
     color: black !important;
     background: white !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
   }
 }
