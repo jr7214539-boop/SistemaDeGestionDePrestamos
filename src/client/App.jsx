@@ -130,138 +130,133 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 selection:bg-indigo-500 selection:text-white">
       {/* =========================================================================
-          BARRA DE NAVEGACIÓN SUPERIOR FLOTANTE CIRCULAR FIJA AL TOPE (GLASSMORPHIC DOCK)
+          BARRA DE NAVEGACIÓN SUPERIOR FIJA QUE CUBRE EL RECUADRO COMPLETO (FULL-WIDTH)
           ========================================================================= */}
-      <header className="fixed top-0 left-0 right-0 z-50 w-full no-print pointer-events-none">
-        {/* Cortina superior protectora para evitar desborde al hacer scroll */}
-        <div className="w-full bg-gradient-to-b from-[#f8fafc] via-[#f8fafc]/95 to-transparent pt-2.5 pb-4 px-3 sm:px-6">
-          <div className="max-w-7xl mx-auto pointer-events-auto">
-            <div className="floating-navbar h-16 px-3 sm:px-5 flex items-center justify-between gap-3">
-              {/* Brand: Nexo Crédito */}
-              <button 
-                type="button" 
-                onClick={() => setCurrentView('dashboard')} 
-                className="flex items-center space-x-2.5 shrink-0 text-left cursor-pointer group"
-              >
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform">
-                  <Landmark className="w-4.5 h-4.5" strokeWidth={2.4} />
-                </div>
-                <div>
-                  <span className="block text-sm font-black text-slate-900 tracking-tight leading-none">
-                    Nexo Crédito
-                  </span>
-                  <span className="block text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-600 mt-0.5">
-                    SGP Préstamos
-                  </span>
-                </div>
-              </button>
-
-              {/* Enlaces de Navegación Flotantes con Indicador Activo Luminoso */}
-              <nav className="hidden md:flex items-center space-x-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = currentView === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setCurrentView(item.id)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer ${
-                        isActive
-                          ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30'
-                          : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100/70'
-                      }`}
-                    >
-                      <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-
-              {/* Controles Utilitarios y Sesión AG */}
-              <div className="flex items-center space-x-2 shrink-0">
-                {/* Auxiliar: Tipos de Préstamo */}
-                {['Administrador', 'Oficial'].includes(currentUser.rol) && (
-                  <button
-                    type="button"
-                    onClick={() => setIsTiposModalOpen(true)}
-                    className="hidden lg:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-indigo-600 text-xs font-semibold shadow-xs transition-all cursor-pointer"
-                    title="Mantenimiento Auxiliar de Tipos de Préstamo"
-                  >
-                    <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Tipos</span>
-                  </button>
-                )}
-
-                {/* Administrador: Gestión de Usuarios */}
-                {currentUser.rol === 'Administrador' && (
-                  <button
-                    type="button"
-                    onClick={() => setIsUsuariosModalOpen(true)}
-                    className="hidden lg:grid w-8 h-8 place-items-center rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-indigo-600 shadow-xs transition-all cursor-pointer"
-                    title="Gestión de Usuarios y Roles (RBAC)"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                  </button>
-                )}
-
-                {/* Sesión AG (Píldora Flotante del Usuario) */}
-                <div className="flex items-center space-x-2 pl-2 border-l border-slate-200/80">
-                  <div 
-                    className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-xs"
-                    title={`Sesión activa: ${currentUser.rol}`}
-                  >
-                    {initials}
-                  </div>
-                  <div className="hidden xl:block text-left text-xs leading-tight">
-                    <p className="font-bold text-slate-900 leading-none truncate max-w-36">{currentUser.nombre}</p>
-                    <p className="text-[10px] text-slate-400 font-semibold mt-0.5 capitalize">{currentUser.rol}</p>
-                  </div>
-
-                  {/* Botón Cerrar Sesión */}
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="w-8 h-8 rounded-xl grid place-items-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
-                    title="Cerrar Sesión"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-white border-b border-slate-200/80 shadow-xs no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          {/* Brand: Nexo Crédito */}
+          <button 
+            type="button" 
+            onClick={() => setCurrentView('dashboard')} 
+            className="flex items-center space-x-2.5 shrink-0 text-left cursor-pointer group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform">
+              <Landmark className="w-4.5 h-4.5" strokeWidth={2.4} />
             </div>
+            <div>
+              <span className="block text-sm font-black text-slate-900 tracking-tight leading-none">
+                Nexo Crédito
+              </span>
+              <span className="block text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-600 mt-0.5">
+                SGP Préstamos
+              </span>
+            </div>
+          </button>
 
-            {/* Barra de Navegación Flotante Móvil (< md) */}
-            <div className="md:hidden flex overflow-x-auto mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none shadow-md">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = currentView === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setCurrentView(item.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
-                      isActive 
-                        ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xs' 
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+          {/* Enlaces de Navegación con Píldoras Circulares y Activo Luminoso */}
+          <nav className="hidden md:flex items-center space-x-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = currentView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCurrentView(item.id)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer ${
+                    isActive
+                      ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30'
+                      : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100/70'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Controles Utilitarios y Sesión AG */}
+          <div className="flex items-center space-x-2 shrink-0">
+            {/* Auxiliar: Tipos de Préstamo */}
+            {['Administrador', 'Oficial'].includes(currentUser.rol) && (
+              <button
+                type="button"
+                onClick={() => setIsTiposModalOpen(true)}
+                className="hidden lg:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-indigo-600 text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                title="Mantenimiento Auxiliar de Tipos de Préstamo"
+              >
+                <Layers className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Tipos</span>
+              </button>
+            )}
+
+            {/* Administrador: Gestión de Usuarios */}
+            {currentUser.rol === 'Administrador' && (
+              <button
+                type="button"
+                onClick={() => setIsUsuariosModalOpen(true)}
+                className="hidden lg:grid w-8 h-8 place-items-center rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-indigo-600 shadow-xs transition-all cursor-pointer"
+                title="Gestión de Usuarios y Roles (RBAC)"
+              >
+                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+              </button>
+            )}
+
+            {/* Sesión AG (Píldora del Usuario) */}
+            <div className="flex items-center space-x-2 pl-2 border-l border-slate-200/80">
+              <div 
+                className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-xs"
+                title={`Sesión activa: ${currentUser.rol}`}
+              >
+                {initials}
+              </div>
+              <div className="hidden xl:block text-left text-xs leading-tight">
+                <p className="font-bold text-slate-900 leading-none truncate max-w-36">{currentUser.nombre}</p>
+                <p className="text-[10px] text-slate-400 font-semibold mt-0.5 capitalize">{currentUser.rol}</p>
+              </div>
+
+              {/* Botón Cerrar Sesión */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-8 h-8 rounded-xl grid place-items-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
+                title="Cerrar Sesión"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             </div>
           </div>
+        </div>
+
+        {/* Barra de Navegación Móvil (< md) */}
+        <div className="md:hidden flex overflow-x-auto border-t border-slate-100 px-3 py-1.5 space-x-1 scrollbar-none bg-white">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = currentView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setCurrentView(item.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
+                  isActive 
+                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xs' 
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </header>
 
       {/* =========================================================================
           CONTENEDOR PRINCIPAL DE VISTA (CON MARGEN SUPERIOR PARA COMPENSAR BARRA FIJA)
           ========================================================================= */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-28 sm:pt-28 md:pt-24 pb-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-22 pb-12">
         {renderView()}
       </main>
 
