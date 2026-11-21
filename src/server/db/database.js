@@ -22,6 +22,11 @@ export const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA foreign_keys = ON;');
 db.exec('PRAGMA journal_mode = WAL;');
 
+// Migración no destructiva de columnas opcionales
+try {
+  db.exec('ALTER TABLE usuarios ADD COLUMN foto TEXT;');
+} catch (_) {}
+
 /**
  * Inicializa el esquema si las tablas aún no existen o reinicia la BD si forceSeed es true
  */

@@ -54,6 +54,7 @@ export const authService = {
       usuario: user.usuario,
       correo: user.correo,
       rol: user.rol,
+      foto: user.foto || null,
       loginAt: now
     };
 
@@ -98,14 +99,14 @@ export const authService = {
    * Listar todos los usuarios
    */
   getAll() {
-    return db.prepare('SELECT id, nombre, usuario, correo, rol, estado, ultimo_login, fecha_creacion FROM usuarios ORDER BY id ASC').all();
+    return db.prepare('SELECT id, nombre, usuario, correo, rol, estado, foto, ultimo_login, fecha_creacion FROM usuarios ORDER BY id ASC').all();
   },
 
   /**
    * Obtener un usuario por ID
    */
   getById(id) {
-    return db.prepare('SELECT id, nombre, usuario, correo, rol, estado, ultimo_login, fecha_creacion FROM usuarios WHERE id = ?').get(id);
+    return db.prepare('SELECT id, nombre, usuario, correo, rol, estado, foto, ultimo_login, fecha_creacion FROM usuarios WHERE id = ?').get(id);
   },
 
   /**
@@ -176,5 +177,85 @@ export const authService = {
     }
     db.prepare('UPDATE usuarios SET estado = ? WHERE id = ?').run(estado, id);
     return this.getById(id);
+  },
+
+  /**
+   * Cambiar contraseña del usuario autenticado
+   */
+  cambiarPassword(userId, currentPassword, newPassword) {
+    if (!currentPassword || !newPassword) {
+      throw new Error('Debe proporcionar la contraseña actual y la nueva contraseña.');
+    }
+    if (newPassword.length < 6) {
+      throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
+    }
+
+    const user = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(userId);
+    if (!user) {
+      throw new Error('Usuario no encontrado.');
+    }
+
+    const checkHash = this.hashPassword(currentPassword, user.salt);
+    if (checkHash !== user.password_hash) {
+      throw new Error('La contraseña actual es incorrecta.');
+    }
+
+    const newSalt = this.generateSalt();
+    const newHash = this.hashPassword(newPassword, newSalt);
+
+    db.prepare('UPDATE usuarios SET password_hash = ?, salt = ? WHERE id = ?').run(newHash, newSalt, userId);
+    return true;
+  },
+
+  /**
+   * Actualizar foto de perfil (Base64 o URL)
+   */
+  actualizarFoto(userId, foto) {
+    db.prepare('UPDATE usuarios SET foto = ? WHERE id = ?').run(foto || null, userId);
+    const updated = this.getById(userId);
+
+    // Actualizar cache de sesiones activas en memoria
+    for (const [token, session] of activeTokens.entries()) {
+      if (session.user.id === userId) {
+        session.user.foto = updated.foto;
+      }
+    }
+
+    return updated;
+  },
+
+  /**
+   * Actualizar datos personales de perfil
+   */
+  actualizarPerfil(userId, { nombre, correo }) {
+    if (!nombre || !nombre.trim()) {
+      throw new Error('El nombre no puede estar vacío.');
+    }
+
+    if (correo && correo.trim()) {
+      const cleanEmail = correo.trim().toLowerCase();
+      const existing = db.prepare('SELECT id FROM usuarios WHERE LOWER(correo) = ? AND id != ?').get(cleanEmail, userId);
+      if (existing) {
+        throw new Error(`El correo "${correo}" ya está registrado por otro usuario.`);
+      }
+    }
+
+    db.prepare('UPDATE usuarios SET nombre = ?, correo = ? WHERE id = ?').run(
+      nombre.trim(),
+      correo ? correo.trim().toLowerCase() : null,
+      userId
+    );
+
+    const updated = this.getById(userId);
+
+    // Actualizar cache de sesiones activas en memoria
+    for (const [token, session] of activeTokens.entries()) {
+      if (session.user.id === userId) {
+        session.user.nombre = updated.nombre;
+        session.user.correo = updated.correo;
+      }
+    }
+
+    return updated;
   }
 };

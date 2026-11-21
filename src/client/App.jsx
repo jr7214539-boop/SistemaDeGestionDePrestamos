@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   LayoutDashboard, 
   Users, 
@@ -9,12 +9,16 @@ import {
   CheckCircle2, 
   AlertCircle, 
   Info, 
-  X,
-  LogOut,
-  BadgeDollarSign,
-  ShieldCheck,
-  Landmark,
-  Sparkles
+  X, 
+  LogOut, 
+  BadgeDollarSign, 
+  ShieldCheck, 
+  Landmark, 
+  Sparkles,
+  ChevronDown,
+  KeyRound,
+  Camera,
+  User
 } from 'lucide-react';
 import { DashboardView } from './views/DashboardView';
 import { ClientesView } from './views/ClientesView';
@@ -26,6 +30,11 @@ import { LoginView } from './views/LoginView';
 import { TiposPrestamoModal } from './components/TiposPrestamoModal';
 import { UsuariosModal } from './components/UsuariosModal';
 import { ContratoModal } from './components/ContratoModal';
+import { 
+  CambiarPasswordModal, 
+  CambiarFotoModal, 
+  PerfilDetallesModal 
+} from './components/PerfilModals';
 import { api } from './services/api';
 
 export function App() {
@@ -41,8 +50,24 @@ export function App() {
   const [currentView, setCurrentView] = useState('dashboard');
   const [isTiposModalOpen, setIsTiposModalOpen] = useState(false);
   const [isUsuariosModalOpen, setIsUsuariosModalOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isFotoModalOpen, setIsFotoModalOpen] = useState(false);
+  const [isPerfilModalOpen, setIsPerfilModalOpen] = useState(false);
   const [contratoModalData, setContratoModalData] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const userMenuRef = useRef(null);
+
+  // Cerrar menú de usuario al hacer clic fuera
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setIsUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Validar sesión activa en montaje
   useEffect(() => {
@@ -64,7 +89,16 @@ export function App() {
     localStorage.removeItem('sgp_auth_user');
     setCurrentUser(null);
     setCurrentView('dashboard');
+    setIsUserMenuOpen(false);
     addToast('Sesión cerrada correctamente.', 'info');
+  };
+
+  const handleUserUpdated = (updatedUser) => {
+    setCurrentUser(prev => {
+      const merged = { ...prev, ...updatedUser };
+      localStorage.setItem('sgp_auth_user', JSON.stringify(merged));
+      return merged;
+    });
   };
 
   const addToast = (message, type = 'info') => {
@@ -205,28 +239,153 @@ export function App() {
                 </button>
               )}
 
-              {/* Sesión AG (Píldora del Usuario) */}
-              <div className="flex items-center space-x-2 pl-2 border-l border-slate-200/80">
-                <div 
-                  className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-xs"
-                  title={`Sesión activa: ${currentUser.rol}`}
-                >
-                  {initials}
-                </div>
-                <div className="hidden xl:block text-left text-xs leading-tight">
-                  <p className="font-bold text-slate-900 leading-none truncate max-w-36">{currentUser.nombre}</p>
-                  <p className="text-[10px] text-slate-400 font-semibold mt-0.5 capitalize">{currentUser.rol}</p>
-                </div>
-
-                {/* Botón Cerrar Sesión */}
+              {/* Menú de Usuario Desplegable */}
+              <div className="relative pl-2 border-l border-slate-200/80" ref={userMenuRef}>
                 <button
                   type="button"
-                  onClick={handleLogout}
-                  className="w-8 h-8 rounded-xl grid place-items-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
-                  title="Cerrar Sesión"
+                  onClick={() => setIsUserMenuOpen(prev => !prev)}
+                  className="flex items-center space-x-2 py-1 px-1.5 rounded-2xl hover:bg-slate-100/80 transition-all cursor-pointer group focus:outline-none"
+                  aria-expanded={isUserMenuOpen}
+                  aria-haspopup="true"
+                  title="Opciones de cuenta y perfil"
                 >
-                  <LogOut className="w-4 h-4" />
+                  {/* Avatar con foto o iniciales */}
+                  <div className="relative">
+                    {currentUser.foto ? (
+                      <img 
+                        src={currentUser.foto} 
+                        alt={currentUser.nombre} 
+                        className="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500/30 group-hover:ring-indigo-500 transition-all shadow-xs"
+                      />
+                    ) : (
+                      <div 
+                        className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform"
+                      >
+                        {initials}
+                      </div>
+                    )}
+                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></span>
+                  </div>
+
+                  {/* Nombre y Rol */}
+                  <div className="hidden xl:block text-left text-xs leading-tight">
+                    <p className="font-bold text-slate-900 leading-none truncate max-w-36 group-hover:text-indigo-600 transition-colors">
+                      {currentUser.nombre}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-semibold mt-0.5 capitalize">
+                      {currentUser.rol}
+                    </p>
+                  </div>
+
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 ${isUserMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
                 </button>
+
+                {/* Dropdown Flotante Futurista */}
+                {isUserMenuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-72 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-2xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                    {/* Tarjeta de Encabezado de Usuario */}
+                    <div className="px-4 py-3 border-b border-slate-100 bg-gradient-to-br from-indigo-50/50 via-slate-50/50 to-transparent">
+                      <div className="flex items-center space-x-3">
+                        {currentUser.foto ? (
+                          <img 
+                            src={currentUser.foto} 
+                            alt={currentUser.nombre} 
+                            className="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-500/40 shadow-sm"
+                          />
+                        ) : (
+                          <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-black text-sm flex items-center justify-center shadow-sm">
+                            {initials}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-black text-slate-900 truncate">
+                            {currentUser.nombre}
+                          </p>
+                          <p className="text-[11px] font-medium text-slate-500 truncate">
+                            @{currentUser.usuario}
+                          </p>
+                          <span className="inline-flex items-center px-2 py-0.5 mt-1 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                            {currentUser.rol}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Opciones del Menú */}
+                    <div className="p-1.5 space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setIsPerfilModalOpen(true);
+                        }}
+                        className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/70 transition-all cursor-pointer group"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-indigo-100 text-slate-500 group-hover:text-indigo-600 grid place-items-center transition-colors">
+                          <User className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <p className="leading-none">Detalles del Perfil</p>
+                          <p className="text-[10px] text-slate-400 font-normal mt-0.5">Ver datos de tu cuenta</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setIsFotoModalOpen(true);
+                        }}
+                        className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:text-emerald-600 hover:bg-emerald-50/70 transition-all cursor-pointer group"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-emerald-100 text-slate-500 group-hover:text-emerald-600 grid place-items-center transition-colors">
+                          <Camera className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <p className="leading-none">Cambiar Foto</p>
+                          <p className="text-[10px] text-slate-400 font-normal mt-0.5">Subir o elegir avatar</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setIsPasswordModalOpen(true);
+                        }}
+                        className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:text-amber-600 hover:bg-amber-50/70 transition-all cursor-pointer group"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-amber-100 text-slate-500 group-hover:text-amber-600 grid place-items-center transition-colors">
+                          <KeyRound className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <p className="leading-none">Cambiar Contraseña</p>
+                          <p className="text-[10px] text-slate-400 font-normal mt-0.5">Actualizar clave de acceso</p>
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Divisor */}
+                    <div className="my-1 border-t border-slate-100" />
+
+                    {/* Cerrar Sesión */}
+                    <div className="p-1.5">
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-all cursor-pointer group"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 grid place-items-center">
+                          <LogOut className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <p className="leading-none font-bold">Cerrar Sesión</p>
+                          <p className="text-[10px] text-rose-400 font-normal mt-0.5">Finalizar jornada actual</p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -287,6 +446,29 @@ export function App() {
         isOpen={Boolean(contratoModalData)}
         onClose={() => setContratoModalData(null)}
         prestamo={contratoModalData}
+      />
+
+      {/* Modales de Gestión de Perfil de Usuario */}
+      <CambiarPasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+        onNotify={addToast}
+      />
+
+      <CambiarFotoModal
+        isOpen={isFotoModalOpen}
+        onClose={() => setIsFotoModalOpen(false)}
+        currentUser={currentUser}
+        onUpdateUser={handleUserUpdated}
+        onNotify={addToast}
+      />
+
+      <PerfilDetallesModal
+        isOpen={isPerfilModalOpen}
+        onClose={() => setIsPerfilModalOpen(false)}
+        currentUser={currentUser}
+        onUpdateUser={handleUserUpdated}
+        onNotify={addToast}
       />
 
       {/* Notificaciones Flotantes (Toasts Glassmorphic) */}

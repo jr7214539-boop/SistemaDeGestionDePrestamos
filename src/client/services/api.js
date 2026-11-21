@@ -46,6 +46,9 @@ export const api = {
   login: (usuario, password) => request('/auth/login', { method: 'POST', body: { usuario, password } }),
   getMe: () => request('/auth/me'),
   logout: () => request('/auth/logout', { method: 'POST' }),
+  cambiarPassword: (currentPassword, newPassword) => request('/auth/cambiar-password', { method: 'PUT', body: { currentPassword, newPassword } }),
+  actualizarFoto: (foto) => request('/auth/foto', { method: 'PUT', body: { foto } }),
+  actualizarPerfil: (data) => request('/auth/perfil', { method: 'PUT', body: data }),
 
   // Gestión de Usuarios (RBAC)
   getUsuarios: () => request('/usuarios'),

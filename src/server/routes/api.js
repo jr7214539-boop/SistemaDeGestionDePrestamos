@@ -76,6 +76,39 @@ router.get('/auth/me', requireAuth, (req, res) => {
   res.json({ success: true, data: req.user });
 });
 
+// Cambiar contraseña del usuario activo
+router.put('/auth/cambiar-password', requireAuth, (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    authService.cambiarPassword(req.user.id, currentPassword, newPassword);
+    res.json({ success: true, message: 'Contraseña actualizada exitosamente.' });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+// Actualizar foto de perfil del usuario activo
+router.put('/auth/foto', requireAuth, (req, res) => {
+  try {
+    const { foto } = req.body;
+    const user = authService.actualizarFoto(req.user.id, foto);
+    res.json({ success: true, data: user, message: 'Foto de perfil actualizada exitosamente.' });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+// Actualizar datos personales de perfil
+router.put('/auth/perfil', requireAuth, (req, res) => {
+  try {
+    const { nombre, correo } = req.body;
+    const user = authService.actualizarPerfil(req.user.id, { nombre, correo });
+    res.json({ success: true, data: user, message: 'Perfil actualizado exitosamente.' });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
 router.post('/auth/logout', requireAuth, (req, res) => {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {

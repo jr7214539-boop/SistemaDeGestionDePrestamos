@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     rol TEXT NOT NULL CHECK(rol IN ('Administrador', 'Oficial', 'Cajero')),
     estado TEXT DEFAULT 'Activo' CHECK(estado IN ('Activo', 'Inactivo')),
     ultimo_login TEXT,
+    foto TEXT,
     fecha_creacion TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
