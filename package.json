@@ -10,7 +10,8 @@
     "build": "vite build",
     "test": "node test/run_tests.js",
     "start": "node src/server/index.js",
-    "seed": "node database/seed.js"
+    "seed": "node database/seed.js",
+    "export:sqlserver": "node scripts/generate_sqlserver_script.js"
   },
   "dependencies": {
     "clsx": "^2.1.1",
