@@ -61,7 +61,7 @@ export function ModalDeConsulta({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="max-w-4xl">
-      <div className="flex flex-col h-full space-y-4">
+      <div className="nc-consulta-layout flex flex-col space-y-4">
         {/* Search Bar */}
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -82,7 +82,7 @@ export function ModalDeConsulta({
         </div>
 
         {/* Data Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 min-h-[260px] max-h-[380px] overflow-y-auto">
+        <div className="nc-consulta-table overflow-x-auto rounded-xl border border-slate-200 overflow-y-auto">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center h-48 space-y-2 text-slate-400">
               <RefreshCw className="w-6 h-6 animate-spin text-indigo-500" />
@@ -142,11 +142,11 @@ export function ModalDeConsulta({
         </div>
 
         {/* Modal Actions */}
-        <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
+        <div className="sticky bottom-0 z-10 flex items-center justify-end space-x-3 pt-3 pb-1 border-t border-slate-200/80 bg-white/95 backdrop-blur-md">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+            className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
           >
             Cancelar
           </button>
@@ -156,7 +156,7 @@ export function ModalDeConsulta({
             onClick={handleConfirmSelect}
             className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center space-x-1.5 ${
               selectedItem
-                ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200'
+                ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:-translate-y-0.5 active:translate-y-0 text-white shadow-lg shadow-indigo-600/20 cursor-pointer'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             }`}
           >

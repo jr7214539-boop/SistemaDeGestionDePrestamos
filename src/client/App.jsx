@@ -162,7 +162,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 selection:bg-indigo-500 selection:text-white">
+    <div className="app-shell min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 selection:bg-indigo-500 selection:text-white">
       {/* =========================================================================
           BARRA DE NAVEGACIÓN SUPERIOR FLOTANTE CIRCULAR AL TOPE
           (Permanece en el tope superior y no baja con el scroll)

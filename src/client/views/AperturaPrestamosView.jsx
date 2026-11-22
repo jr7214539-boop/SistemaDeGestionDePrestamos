@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Calculator, 
-  Search, 
-  Plus, 
-  Save, 
-  RotateCcw, 
-  CheckCircle2, 
-  AlertCircle, 
-  Calendar, 
-  DollarSign, 
+import {
+  Calculator,
+  Search,
+  Plus,
+  Save,
+  RotateCcw,
+  CheckCircle2,
+  AlertCircle,
+  Calendar,
+  DollarSign,
   CreditCard,
   Layers,
   ArrowRight
@@ -181,8 +181,8 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
 
   const clientModalColumns = [
     { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold' },
-    { 
-      header: 'Cliente', 
+    {
+      header: 'Cliente',
       render: (c) => (
         <div>
           <span className="font-bold text-slate-900">{c.nombres} {c.apellidos}</span>
@@ -190,16 +190,16 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
         </div>
       )
     },
-    { 
-      header: 'Límite de Crédito', 
-      render: (c) => <span className="font-mono text-xs font-semibold">{formatMoneda(c.limite_credito)}</span> 
+    {
+      header: 'Límite de Crédito',
+      render: (c) => <span className="font-mono text-xs font-semibold">{formatMoneda(c.limite_credito)}</span>
     },
-    { 
-      header: 'Deuda Actual', 
-      render: (c) => <span className="font-mono text-xs font-semibold text-rose-600">{formatMoneda(c.deuda_actual)}</span> 
+    {
+      header: 'Deuda Actual',
+      render: (c) => <span className="font-mono text-xs font-semibold text-rose-600">{formatMoneda(c.deuda_actual)}</span>
     },
-    { 
-      header: 'Clasificación', 
+    {
+      header: 'Clasificación',
       render: (c) => (
         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
           {c.clasificacion}
@@ -248,11 +248,10 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             type="button"
             onClick={handleGuardar}
             disabled={isSaving || !proyeccion}
-            className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${
-              proyeccion
+            className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${proyeccion
                 ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-            }`}
+              }`}
           >
             <Save className="w-4 h-4" />
             <span>{isSaving ? 'Aperturando...' : 'Guardar Préstamo'}</span>
@@ -310,9 +309,8 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               </div>
               <div>
                 <span className="text-indigo-600 block text-[10px] uppercase font-bold">Disponible</span>
-                <span className={`font-mono font-extrabold text-sm ${
-                  clienteSeleccionado.credito_disponible < formData.monto ? 'text-rose-600' : 'text-emerald-600'
-                }`}>
+                <span className={`font-mono font-extrabold text-sm ${clienteSeleccionado.credito_disponible < formData.monto ? 'text-rose-600' : 'text-emerald-600'
+                  }`}>
                   {formatMoneda(clienteSeleccionado.credito_disponible)}
                 </span>
               </div>

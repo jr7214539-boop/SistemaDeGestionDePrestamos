@@ -161,7 +161,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
       render: (p) => (
         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
           p.estado === 'Activo' ? 'bg-emerald-50 text-emerald-700' :
-          p.estado === 'Saldado' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'
+          p.estado === 'Saldado' ? 'bg-teal-50 text-teal-700' : 'bg-purple-50 text-purple-700'
         }`}>
           {p.estado}
         </span>
