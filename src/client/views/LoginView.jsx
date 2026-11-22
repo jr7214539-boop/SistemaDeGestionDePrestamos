@@ -98,10 +98,8 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
       {/* SECCIÓN DE SERVICIOS Y FUNCIONALIDADES IMPLEMENTADAS */}
       <section className="nc-public-section nc-services-section" id="servicios">
         <div className="nc-public-section-heading">
-          <div>
-            <span className="nc-public-kicker">SERVICIOS DE LA PLATAFORMA</span>
-            <h2>Servicios y capacidades operativas implementadas</h2>
-          </div>
+          <span className="nc-public-kicker">SERVICIOS DE LA PLATAFORMA</span>
+          <h2>Servicios y capacidades operativas implementadas</h2>
           <p>
             Plataforma integral construida con las mejores prácticas crediticias: desde el cálculo exacto de amortización al céntimo hasta cobros por WhatsApp y auditoría transaccional.
           </p>
@@ -273,7 +271,11 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
       </section>
 
       <section className="nc-public-section" id="plataforma">
-        <div className="nc-public-section-heading"><div><span className="nc-public-kicker">UNA SOLA OPERACIÓN</span><h2>De la solicitud al último recibo</h2></div><p>Cada movimiento permanece conectado al cliente, al contrato y al usuario que lo procesó.</p></div>
+        <div className="nc-public-section-heading">
+          <span className="nc-public-kicker">UNA SOLA OPERACIÓN</span>
+          <h2>De la solicitud al último recibo</h2>
+          <p>Cada movimiento permanece conectado al cliente, al contrato y al usuario que lo procesó.</p>
+        </div>
         <div className="nc-public-feature-grid">
           <article><span>01</span><Users /><h3>Expediente completo</h3><p>Clientes, garantes, referencias, información laboral y capacidad crediticia sin duplicar personas.</p></article>
           <article><span>02</span><WalletCards /><h3>Préstamos exactos</h3><p>Tres métodos de amortización, nueve frecuencias y cronogramas ajustados hasta cerrar en RD$0.00.</p></article>
