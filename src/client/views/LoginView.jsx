@@ -99,41 +99,41 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
       <section className="nc-public-section nc-services-section" id="servicios">
         <div className="nc-public-section-heading">
           <div>
-            <span className="nc-public-kicker">INGENIERÍA FINANCIERA APLICADA</span>
-            <h2>Soluciones y capacidades crediticias de la plataforma</h2>
+            <span className="nc-public-kicker">SERVICIOS DE LA PLATAFORMA</span>
+            <h2>Servicios y capacidades operativas implementadas</h2>
           </div>
           <p>
-            Arquitectura operativa diseñada para originar préstamos, estructurar amortizaciones al céntimo, formalizar pagarés notariales y ejecutar cobranzas con total rigor normativo.
+            Plataforma integral construida con las mejores prácticas crediticias: desde el cálculo exacto de amortización al céntimo hasta cobros por WhatsApp y auditoría transaccional.
           </p>
         </div>
 
         <div className="nc-services-grid">
-          {/* 01. Motor de Amortización al Céntimo */}
+          {/* 01. Gestión de Préstamos */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
-                <div className="nc-service-icon is-cyan"><Calculator /></div>
-                <span className="nc-service-tag">Ajuste Exacto a Cero</span>
+                <div className="nc-service-icon is-cyan"><Banknote /></div>
+                <span className="nc-service-tag">9 Plazos · 3 Amortizaciones</span>
               </div>
-              <h3>Motor de Amortización al Céntimo</h3>
+              <h3>Gestión de Préstamos</h3>
               <p>
                 Proyección matemática de cronogramas en 3 modalidades financieras: saldo insoluto con cuota fija francesa, saldo absoluto con amortización uniforme y saldo fijo con generación periódica. Incluye ajuste milimétrico en la última cuota para garantizar un balance de cierre exacto en $0.00.
               </p>
             </div>
             <div className="nc-service-meta">
-              <span>Modalidades activas</span>
-              <strong>Insoluto · Absoluto · Fijo</strong>
+              <span>Ajuste de céntimos</span>
+              <strong>Balance final $0.00</strong>
             </div>
           </article>
 
-          {/* 02. Instrumentación Legal y Pagaré Notarial */}
+          {/* 02. Documentos Legales */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
                 <div className="nc-service-icon is-rose"><FileText /></div>
-                <span className="nc-service-tag">Fuerza Ejecutoria</span>
+                <span className="nc-service-tag">Contratos · Pagaré Notarial</span>
               </div>
-              <h3>Instrumentación Legal Notarial</h3>
+              <h3>Documentos Legales</h3>
               <p>
                 Generación de contratos de financiamiento con pagaré notarial vinculante listo para firmas presenciales y legalización. Estructura cláusulas de garantía, penalidades y cronogramas oficiales que otorgan pleno respaldo judicial a cada desembolso.
               </p>
@@ -144,14 +144,14 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             </div>
           </article>
 
-          {/* 03. Cobranza con Prelación Legal */}
+          {/* 03. Recibos y Facturación POS */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
                 <div className="nc-service-icon is-emerald"><Receipt /></div>
-                <span className="nc-service-tag">Cascada Financiera</span>
+                <span className="nc-service-tag">POS 80mm · Formato A4</span>
               </div>
-              <h3>Cobranza con Prelación Legal</h3>
+              <h3>Recibos y Facturación POS</h3>
               <p>
                 Distribución algorítmica de cada pago recibido según el orden de prelación financiero estricto: seguro de crédito, mora vencida, gastos legales, interés corriente devengado y capital insoluto. Emisión inmediata en tickets térmicos POS (80mm) y hoja formal A4.
               </p>
@@ -162,68 +162,14 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             </div>
           </article>
 
-          {/* 04. Abono Extraordinario a Capital */}
-          <article className="nc-service-card">
-            <div>
-              <div className="nc-service-card-top">
-                <div className="nc-service-icon is-blue"><WalletCards /></div>
-                <span className="nc-service-tag">Recálculo en Vivo</span>
-              </div>
-              <h3>Abono Extraordinario a Capital</h3>
-              <p>
-                Permite al deudor realizar pagos extraordinarios directos al capital pendiente para aligerar su carga crediticia. El sistema recalcula la proyección futura al instante, brindando la opción de disminuir el valor de las cuotas restantes o reducir la cantidad de periodos del préstamo.
-              </p>
-            </div>
-            <div className="nc-service-meta">
-              <span>Estrategia de abono</span>
-              <strong>Menor Cuota o Menor Plazo</strong>
-            </div>
-          </article>
-
-          {/* 05. Consolidación Multi-Préstamo */}
-          <article className="nc-service-card">
-            <div>
-              <div className="nc-service-card-top">
-                <div className="nc-service-icon is-purple"><RefreshCw /></div>
-                <span className="nc-service-tag">Transacción ACID</span>
-              </div>
-              <h3>Consolidación Multi-Préstamo</h3>
-              <p>
-                Unificación de uno a tres préstamos vigentes en una sola operación atómica. El sistema calcula la cancelación de deudas anteriores con condonación total de intereses proyectados no devengados, originando una cuota unificada más accesible y entregando el remanente neto al cliente.
-              </p>
-            </div>
-            <div className="nc-service-meta">
-              <span>Refinanciamiento</span>
-              <strong>1 a 3 contratos consolidados</strong>
-            </div>
-          </article>
-
-          {/* 06. Expediente Único con Garante Cruzado */}
-          <article className="nc-service-card">
-            <div>
-              <div className="nc-service-card-top">
-                <div className="nc-service-icon is-cyan"><Users /></div>
-                <span className="nc-service-tag">Cero Redundancia</span>
-              </div>
-              <h3>Expediente con Garante Cruzado</h3>
-              <p>
-                Base de datos unificada con validación de Cédulas dominicanas y RNC. Su arquitectura de búsqueda inversa permite que un garante sea solicitante de su propio préstamo o que un deudor avale a otro sin duplicar fichas personales ni fragmentar su historial crediticio.
-              </p>
-            </div>
-            <div className="nc-service-meta">
-              <span>Relación inteligente</span>
-              <strong>Cliente ↔ Garante Solidario</strong>
-            </div>
-          </article>
-
-          {/* 07. Comprobantes y Despacho Digital */}
+          {/* 04. Cobros por WhatsApp */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
                 <div className="nc-service-icon is-green"><MessageSquare /></div>
-                <span className="nc-service-tag">Comunicación Ágil</span>
+                <span className="nc-service-tag">WhatsApp · Web Share</span>
               </div>
-              <h3>Comprobantes y Despacho Digital</h3>
+              <h3>Cobros por WhatsApp</h3>
               <p>
                 Entrega automática de recibos oficiales de pago, resúmenes de saldo y notificaciones de vencimiento directamente al canal del cliente mediante integración directa con WhatsApp y correo electrónico, fortaleciendo la transparencia y la tasa de cobro puntual.
               </p>
@@ -234,14 +180,50 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             </div>
           </article>
 
-          {/* 08. Arqueo y Conciliación de Fondos */}
+          {/* 05. Renovación Atómica de Cartera */}
+          <article className="nc-service-card">
+            <div>
+              <div className="nc-service-card-top">
+                <div className="nc-service-icon is-purple"><RefreshCw /></div>
+                <span className="nc-service-tag">Transacción ACID · 1 a 3 Créditos</span>
+              </div>
+              <h3>Renovación Atómica de Cartera</h3>
+              <p>
+                Unificación de uno a tres préstamos vigentes en una sola operación atómica. El sistema calcula la cancelación de deudas anteriores con condonación total de intereses proyectados no devengados, originando una cuota unificada más accesible y entregando el remanente neto al cliente.
+              </p>
+            </div>
+            <div className="nc-service-meta">
+              <span>Refinanciamiento</span>
+              <strong>1 a 3 contratos consolidados</strong>
+            </div>
+          </article>
+
+          {/* 06. Expediente de Clientes */}
+          <article className="nc-service-card">
+            <div>
+              <div className="nc-service-card-top">
+                <div className="nc-service-icon is-blue"><Users /></div>
+                <span className="nc-service-tag">Búsqueda Inversa · Cédula / RNC</span>
+              </div>
+              <h3>Expediente de Clientes</h3>
+              <p>
+                Base de datos unificada con validación de Cédulas dominicanas y RNC. Su arquitectura de búsqueda inversa permite que un garante sea solicitante de su propio préstamo o que un deudor avale a otro sin duplicar fichas personales ni fragmentar su historial crediticio.
+              </p>
+            </div>
+            <div className="nc-service-meta">
+              <span>Relación inteligente</span>
+              <strong>Cliente ↔ Garante Solidario</strong>
+            </div>
+          </article>
+
+          {/* 07. Arqueo y Cuadre de Caja */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
                 <div className="nc-service-icon is-amber"><Landmark /></div>
-                <span className="nc-service-tag">Cuadre Diario</span>
+                <span className="nc-service-tag">Cierre Diario · Métodos de Pago</span>
               </div>
-              <h3>Arqueo y Conciliación de Fondos</h3>
+              <h3>Arqueo y Cuadre de Caja</h3>
               <p>
                 Seguimiento riguroso de recaudación por cajero y oficial de crédito, con desglose independiente de ingresos en efectivo, cheques y transferencias bancarias. Genera reportes de cuadre al instante para una conciliación contable sin discrepancias.
               </p>
@@ -252,20 +234,38 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             </div>
           </article>
 
-          {/* 09. Infraestructura Transaccional ACID */}
+          {/* 08. Reportes y Auditoría */}
+          <article className="nc-service-card">
+            <div>
+              <div className="nc-service-card-top">
+                <div className="nc-service-icon is-pink"><ChartNoAxesCombined /></div>
+                <span className="nc-service-tag">Métricas · Trazabilidad Total</span>
+              </div>
+              <h3>Reportes y Auditoría</h3>
+              <p>
+                Métricas de cartera en tiempo real con indicador de mora calculada (% o $), saldo total administrado, estado de contratos al día vs. vencidos y trazabilidad inmutable con registro obligatorio de usuario, fecha y hora en cada operación.
+              </p>
+            </div>
+            <div className="nc-service-meta">
+              <span>Supervisión operativa</span>
+              <strong>Cartera en Tiempo Real</strong>
+            </div>
+          </article>
+
+          {/* 09. Modo Offline */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
                 <div className="nc-service-icon is-indigo"><Database /></div>
-                <span className="nc-service-tag">Modo WAL · Cero Latencia</span>
+                <span className="nc-service-tag">SQLite WAL · Modo Offline</span>
               </div>
-              <h3>Infraestructura Transaccional ACID</h3>
+              <h3>Modo Offline</h3>
               <p>
                 Motor relacional SQLite optimizado con claves foráneas activas y modo Write-Ahead Logging (WAL). Cada operación queda asentada de forma atómica e irreversible con sellado de usuario y fecha, garantizando privacidad, máxima velocidad y autonomía local sin depender de nubes externas.
               </p>
             </div>
             <div className="nc-service-meta">
-              <span>Arquitectura de datos</span>
+              <span>Seguridad de datos</span>
               <strong>Transacciones Atómicas Puras</strong>
             </div>
           </article>
