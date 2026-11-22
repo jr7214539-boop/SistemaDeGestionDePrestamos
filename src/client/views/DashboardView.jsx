@@ -119,6 +119,12 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
   }).format(new Date());
 
   const primerNombre = currentUser?.nombre?.split(' ')[0] || 'Administrador';
+  const currentHour = new Date().getHours();
+  const saludo = currentHour >= 5 && currentHour < 12
+    ? 'Buenos días'
+    : currentHour >= 12 && currentHour < 19
+      ? 'Buenas tardes'
+      : 'Buenas noches';
 
   return (
     <div className="space-y-6">
@@ -136,7 +142,7 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
             <span className="text-slate-500 text-xs font-medium">Nexo Crédito SGP</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
-            Buenos días, {primerNombre}
+            {saludo}, {primerNombre}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Gestión y seguimiento prioritario de cartera activa, cuotas exigibles y flujos de caja.
