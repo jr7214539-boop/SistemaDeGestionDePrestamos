@@ -686,12 +686,13 @@ textarea:focus-visible {
 }
 .nc-login-site .nc-public-brand strong { color: var(--login-ink); }
 .nc-login-site .nc-public-brand small { color: var(--login-accent); }
-.nc-login-site .nc-public-header nav a { color: #657692; }
-.nc-login-site .nc-public-header nav a:first-child { color: var(--login-ink); }
-.nc-login-site .nc-public-header nav a:first-child::after {
+.nc-login-site .nc-public-header nav a { color: #657692; transition: color 180ms ease; }
+.nc-login-site .nc-public-header nav a:hover { color: var(--login-ink); }
+.nc-login-site .nc-public-header nav a.is-active { color: var(--login-ink); }
+.nc-login-site .nc-public-header nav a.is-active::after {
   position: absolute;
   right: 0;
-  bottom: -23px;
+  bottom: -21px;
   left: 0;
   height: 3px;
   border-radius: 999px;
@@ -846,7 +847,7 @@ textarea:focus-visible {
     padding: 0 12px;
     border-radius: 16px;
   }
-  .nc-login-site .nc-public-header nav a:first-child::after { bottom: -21px; }
+  .nc-login-site .nc-public-header nav a.is-active::after { bottom: -21px; }
   .nc-login-site .nc-public-hero { min-height: 100svh; padding-top: 88px; }
 }
 

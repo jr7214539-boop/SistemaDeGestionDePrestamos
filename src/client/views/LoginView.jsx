@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   AlertCircle, ArrowRight, Banknote, Calculator, ChartNoAxesCombined, Database, Eye,
   EyeOff, FileCheck2, FileText, Landmark, Lock, MessageSquare, Moon, Receipt,
@@ -16,6 +16,50 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [loginTheme, setLoginTheme] = useState(() => localStorage.getItem('sgp_theme') || 'dark');
+  const [activeSection, setActiveSection] = useState('inicio');
+  const mainRef = useRef(null);
+
+  useEffect(() => {
+    const sectionIds = ['inicio', 'servicios', 'plataforma', 'operacion', 'seguridad'];
+    const sections = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
+    let observer;
+
+    if (typeof IntersectionObserver !== 'undefined' && sections.length > 0) {
+      observer = new IntersectionObserver((entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible.length > 0) {
+          setActiveSection(visible[0].target.id);
+        }
+      }, {
+        rootMargin: '-70px 0px -40% 0px',
+        threshold: [0.15, 0.35, 0.6]
+      });
+      sections.forEach((sec) => observer.observe(sec));
+    }
+
+    const handleScroll = () => {
+      const scrollPos = (window.scrollY || mainRef.current?.scrollTop || 0) + 160;
+      for (let i = sectionIds.length - 1; i >= 0; i--) {
+        const el = document.getElementById(sectionIds[i]);
+        if (el && scrollPos >= el.offsetTop) {
+          setActiveSection(sectionIds[i]);
+          break;
+        }
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    const container = mainRef.current;
+    if (container) container.addEventListener('scroll', handleScroll, { passive: true });
+
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      if (container) container.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
 
   const toggleTheme = () => {
     setLoginTheme((current) => {
@@ -56,13 +100,47 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
   };
 
   return (
-    <main className={`nc-login-page nc-login-site is-${loginTheme}`}>
+    <main ref={mainRef} className={`nc-login-page nc-login-site is-${loginTheme}`}>
       <header className="nc-public-header">
         <a className="nc-public-brand" href="#inicio" aria-label="Nexo Crédito, ir al inicio">
           <span><Landmark /></span><div><strong>Nexo Crédito</strong><small>SGP Préstamos</small></div>
         </a>
         <nav aria-label="Navegación de inicio">
-          <a href="#inicio">Inicio</a><a href="#servicios">Servicios</a><a href="#plataforma">Plataforma</a><a href="#operacion">Operación</a><a href="#seguridad">Seguridad</a>
+          <a
+            href="#inicio"
+            className={activeSection === 'inicio' ? 'is-active' : ''}
+            onClick={() => setActiveSection('inicio')}
+          >
+            Inicio
+          </a>
+          <a
+            href="#servicios"
+            className={activeSection === 'servicios' ? 'is-active' : ''}
+            onClick={() => setActiveSection('servicios')}
+          >
+            Servicios
+          </a>
+          <a
+            href="#plataforma"
+            className={activeSection === 'plataforma' ? 'is-active' : ''}
+            onClick={() => setActiveSection('plataforma')}
+          >
+            Plataforma
+          </a>
+          <a
+            href="#operacion"
+            className={activeSection === 'operacion' ? 'is-active' : ''}
+            onClick={() => setActiveSection('operacion')}
+          >
+            Operación
+          </a>
+          <a
+            href="#seguridad"
+            className={activeSection === 'seguridad' ? 'is-active' : ''}
+            onClick={() => setActiveSection('seguridad')}
+          >
+            Seguridad
+          </a>
         </nav>
         <div className="nc-public-actions">
           <button type="button" className="nc-public-theme" onClick={toggleTheme} aria-label="Cambiar tema">{loginTheme === 'dark' ? <Sun /> : <Moon />}</button>
