@@ -1021,7 +1021,7 @@ textarea:focus-visible {
 .app-shell main > .space-y-6 { animation: nc-view-enter 280ms cubic-bezier(.2,.75,.25,1) both; }
 @keyframes nc-view-enter {
   from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Cristal controlado: profundidad en tarjetas, estabilidad en formularios. */
@@ -1145,18 +1145,23 @@ textarea:focus-visible {
 .app-shell :is(.badge-saldado,.bg-teal-50.text-teal-700) { border-color: #99f6e4; color: #0f766e; background: rgba(240,253,250,.94); box-shadow: 0 0 18px -10px rgba(20,184,166,.7); }
 
 /* Modales y capas flotantes. */
-.app-shell .nc-consulta-layout { height: min(68vh,600px); min-height: 410px; }
+.nc-consulta-layout,
+.app-shell .nc-consulta-layout { height: min(68vh,600px); min-height: 410px; display: flex; flex-direction: column; }
+.nc-consulta-table,
 .app-shell .nc-consulta-table { min-height: 0; max-height: none; flex: 1 1 auto; }
+[role="dialog"] > div > div:last-child,
 .app-shell [role="dialog"] > div > div:last-child { animation: nc-modal-in 190ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes nc-modal-in {
   from { opacity: 0; transform: translateY(9px) scale(.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+[role="dialog"] .shadow-2xl,
 .app-shell [role="dialog"] .shadow-2xl { box-shadow: 0 30px 90px -28px rgba(15,23,42,.55),0 0 0 1px rgba(255,255,255,.65) inset; }
 .app-shell footer { color: #8290a8; background: transparent; }
 
 @media (max-width: 760px) {
   .app-shell > header,.app-shell main { padding-inline: 12px; }
+  .nc-consulta-layout,
   .app-shell .nc-consulta-layout { height: calc(100svh - 8.5rem); min-height: 360px; }
   .app-shell .floating-card,
   .app-shell .floating-focal-card,
