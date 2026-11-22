@@ -62,7 +62,7 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
           <span><Landmark /></span><div><strong>Nexo Crédito</strong><small>SGP Préstamos</small></div>
         </a>
         <nav aria-label="Navegación de inicio">
-          <a href="#servicios">Servicios</a><a href="#plataforma">Plataforma</a><a href="#operacion">Operación</a><a href="#seguridad">Seguridad</a>
+          <a href="#inicio">Inicio</a><a href="#servicios">Servicios</a><a href="#plataforma">Plataforma</a><a href="#operacion">Operación</a><a href="#seguridad">Seguridad</a>
         </nav>
         <div className="nc-public-actions">
           <button type="button" className="nc-public-theme" onClick={toggleTheme} aria-label="Cambiar tema">{loginTheme === 'dark' ? <Sun /> : <Moon />}</button>
