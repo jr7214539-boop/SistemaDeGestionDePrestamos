@@ -1007,11 +1007,9 @@ textarea:focus-visible {
   content: '';
 }
 .app-shell > header {
-  position: sticky;
-  z-index: 40;
-  top: 0;
-  background: linear-gradient(180deg,rgba(244,247,252,.96),rgba(244,247,252,.72) 78%,transparent);
-  backdrop-filter: blur(10px);
+  position: relative;
+  z-index: 10;
+  background: transparent;
 }
 .app-shell .floating-navbar {
   border: 1px solid rgba(203,213,225,.72);
