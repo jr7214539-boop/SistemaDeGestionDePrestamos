@@ -657,17 +657,26 @@ textarea:focus-visible {
     linear-gradient(180deg,#f8faff 0%,#f3f7fd 100%);
 }
 
+.nc-login-site section[id] {
+  scroll-margin-top: 96px;
+}
+
 .nc-login-site .nc-public-header {
-  position: sticky;
-  top: 10px;
-  width: calc(100% - 60px);
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1360px, calc(100% - 48px));
   min-height: 64px;
-  margin: 10px 30px 0;
+  margin: 0;
   padding: 0 24px;
   border: 1px solid var(--login-line);
   border-radius: 20px;
-  background: color-mix(in srgb,var(--login-surface) 94%,transparent);
-  box-shadow: 0 15px 38px rgba(34,58,102,.09),0 1px 0 rgba(255,255,255,.8) inset;
+  background: var(--login-glass);
+  box-shadow: 0 16px 42px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.08) inset;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  z-index: 99;
 }
 .nc-login-site .nc-public-brand > span,
 .nc-login-site .nc-login-brand > span {
@@ -707,8 +716,8 @@ textarea:focus-visible {
 }
 
 .nc-login-site .nc-public-hero {
-  min-height: calc(100svh - 84px);
-  padding-top: clamp(76px,8vw,118px);
+  min-height: 100svh;
+  padding-top: clamp(100px, 11vw, 138px);
   background:
     radial-gradient(circle at 76% 30%,rgba(66,88,245,.13),transparent 29%),
     radial-gradient(circle at 84% 62%,rgba(0,173,124,.07),transparent 23%);
@@ -829,14 +838,16 @@ textarea:focus-visible {
 @media (max-width: 640px) {
   .nc-login-site .nc-public-header {
     top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
     width: calc(100% - 16px);
     min-height: 60px;
-    margin: 8px 8px 0;
+    margin: 0;
     padding: 0 12px;
     border-radius: 16px;
   }
   .nc-login-site .nc-public-header nav a:first-child::after { bottom: -21px; }
-  .nc-login-site .nc-public-hero { min-height: calc(100svh - 68px); }
+  .nc-login-site .nc-public-hero { min-height: 100svh; padding-top: 88px; }
 }
 
 /* Pulido de portada: superficies de cristal, foco visible, microinteracciones y cifras tabulares. */
