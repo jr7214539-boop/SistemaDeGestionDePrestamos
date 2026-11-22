@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import {
-  AlertCircle, ArrowRight, ChartNoAxesCombined, Eye, EyeOff, FileCheck2,
-  Landmark, Lock, Moon, Receipt, RefreshCcw, ShieldCheck, Sun, User,
-  Users, WalletCards, X, Building2, Car, Home, Layers, Calculator
+  AlertCircle, ArrowRight, Banknote, ChartNoAxesCombined, Database, Eye, EyeOff,
+  FileCheck2, FileText, Landmark, Lock, MessageSquare, Moon, Receipt, RefreshCcw,
+  RefreshCw, ShieldCheck, Sun, User, Users, WalletCards, X, Layers
 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -77,7 +77,7 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
           <p>Una plataforma operativa para registrar clientes, originar préstamos, cobrar con precisión y renovar cartera desde un mismo lugar.</p>
           <div className="nc-public-hero-actions">
             <button type="button" onClick={openLogin}>Entrar a la plataforma <ArrowRight /></button>
-            <a href="#servicios">Ver servicios y créditos</a>
+            <a href="#servicios">Ver servicios implementados</a>
           </div>
           <div className="nc-public-proof"><span>12 clientes de prueba</span><span>8 préstamos auditables</span><span>62 pruebas superadas</span></div>
         </div>
@@ -95,112 +95,160 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
         </div>
       </section>
 
-      {/* SECCIÓN DE SERVICIOS Y LÍNEAS DE CRÉDITO */}
+      {/* SECCIÓN DE SERVICIOS Y FUNCIONALIDADES IMPLEMENTADAS */}
       <section className="nc-public-section nc-services-section" id="servicios">
         <div className="nc-public-section-heading">
           <div>
-            <span className="nc-public-kicker">PORTAFOLIO DE SERVICIOS</span>
-            <h2>Soluciones financieras adaptadas a cada necesidad</h2>
+            <span className="nc-public-kicker">SERVICIOS DE LA PLATAFORMA</span>
+            <h2>Servicios y capacidades operativas implementadas</h2>
           </div>
           <p>
-            Planes de crédito estructurados con tasas competitivas, plazos a tu medida y cálculo de cuotas exacto al céntimo.
+            Plataforma integral construida con las mejores prácticas crediticias: desde el cálculo exacto de amortización al céntimo hasta cobros por WhatsApp y auditoría transaccional.
           </p>
         </div>
 
         <div className="nc-services-grid">
-          {/* 01. Personal */}
+          {/* 01. Gestión de Préstamos */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
-                <div className="nc-service-icon"><WalletCards /></div>
-                <span className="nc-service-tag">Consumo Inmediato</span>
+                <div className="nc-service-icon is-cyan"><Banknote /></div>
+                <span className="nc-service-tag">9 Plazos · 3 Amortizaciones</span>
               </div>
-              <h3>Préstamos Personales</h3>
-              <p>Crédito rápido y flexible para gastos personales, emergencias médicas, viajes o educación. Sin garantía prendaria y con desembolso ágil.</p>
+              <h3>Gestión de Préstamos</h3>
+              <p>Crea y administra préstamos de consumo, hipotecarios, vehiculares o comerciales con 9 frecuencias de cobro (diaria con filtro de fin de semana, semanal, quincenal, mensual, etc.) y amortización francesa, fija o absoluta.</p>
             </div>
             <div className="nc-service-meta">
-              <span>Frecuencia flexible</span>
-              <strong>Quincenal o Mensual</strong>
+              <span>Ajuste de céntimos</span>
+              <strong>Balance final $0.00</strong>
             </div>
           </article>
 
-          {/* 02. Vehicular */}
+          {/* 02. Facturación y Recibos POS */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
-                <div className="nc-service-icon"><Car /></div>
-                <span className="nc-service-tag">Financiamiento Motor</span>
+                <div className="nc-service-icon is-emerald"><Receipt /></div>
+                <span className="nc-service-tag">POS 80mm · Formato A4</span>
               </div>
-              <h3>Préstamos Vehiculares</h3>
-              <p>Adquisición de vehículos nuevos o usados con cuotas fijas bajo amortización francesa y opción de financiar gastos de cierre legales.</p>
+              <h3>Recibos y Facturación POS</h3>
+              <p>Emisión instantánea de recibos térmicos (80mm) y hojas membretadas (A4) con aplicación de prelación estricta reglamentaria: Seguro → Mora → Gasto de Cierre → Interés → Capital.</p>
             </div>
             <div className="nc-service-meta">
-              <span>Amortización</span>
-              <strong>Saldo Insoluto (Francés)</strong>
+              <span>Prelación de cobro</span>
+              <strong>Seguro → Mora → Capital</strong>
             </div>
           </article>
 
-          {/* 03. Comercial */}
+          {/* 03. Documentos Legales */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
-                <div className="nc-service-icon"><Building2 /></div>
-                <span className="nc-service-tag">Capital Pymes</span>
+                <div className="nc-service-icon is-rose"><FileText /></div>
+                <span className="nc-service-tag">Contratos · Pagaré Notarial</span>
               </div>
-              <h3>Crédito Comercial</h3>
-              <p>Inyección de capital de trabajo para abastecimiento de inventario, maquinaria y expansión de micro, pequeños y medianos comercios.</p>
+              <h3>Documentos Legales</h3>
+              <p>Crea contratos de préstamo y tablas de amortización automáticamente. Genera el pagaré notarial vinculante listo para firmas físicas, reduciendo tiempos y errores de transcripción legal.</p>
             </div>
             <div className="nc-service-meta">
-              <span>Límite disponible</span>
-              <strong>Hasta RD$ 600,000+</strong>
+              <span>Soporte legal</span>
+              <strong>Pagaré Notarial Listo</strong>
             </div>
           </article>
 
-          {/* 04. Hipotecario */}
+          {/* 04. Cobros por WhatsApp */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
-                <div className="nc-service-icon"><Home /></div>
-                <span className="nc-service-tag">Bienes Inmuebles</span>
+                <div className="nc-service-icon is-green"><MessageSquare /></div>
+                <span className="nc-service-tag">WhatsApp · Web Share</span>
               </div>
-              <h3>Préstamos Hipotecarios</h3>
-              <p>Financiamiento a mediano y largo plazo para compra, remodelación o construcción de vivienda, con opciones de pago trimestral o semestral.</p>
+              <h3>Cobros por WhatsApp</h3>
+              <p>Comparte comprobantes de pago, recordatorios de vencimiento y estados de cuenta al instante directamente al WhatsApp del cliente con un solo clic. Mensajes optimizados y estructurados para cobranza ágil.</p>
             </div>
             <div className="nc-service-meta">
-              <span>Modalidad de plazo</span>
-              <strong>Trimestral / Semestral</strong>
+              <span>Canal directo</span>
+              <strong>Envío en 1 Clic</strong>
             </div>
           </article>
 
-          {/* 05. Consolidación */}
+          {/* 05. Renovación Atómica de Cartera */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
-                <div className="nc-service-icon"><Layers /></div>
-                <span className="nc-service-tag">Refinanciamiento</span>
+                <div className="nc-service-icon is-purple"><RefreshCw /></div>
+                <span className="nc-service-tag">Transacción ACID · 1 a 3 Créditos</span>
               </div>
-              <h3>Consolidación de Deudas</h3>
-              <p>Unifica de 1 a 3 préstamos vigentes en una sola cuota mensual más baja mediante una transacción atómica que condona intereses no devengados.</p>
+              <h3>Renovación Atómica de Cartera</h3>
+              <p>Unifica de 1 a 3 préstamos vigentes en una sola transacción atómica, seleccionando la base de cancelación (capital insoluto con condonación de intereses futuros o balance a la fecha) y desembolso neto automático.</p>
             </div>
             <div className="nc-service-meta">
-              <span>Transacción unificada</span>
+              <span>Consolidación</span>
               <strong>1 a 3 préstamos unidos</strong>
             </div>
           </article>
 
-          {/* 06. Microcréditos */}
+          {/* 06. Expediente de Clientes */}
           <article className="nc-service-card">
             <div>
               <div className="nc-service-card-top">
-                <div className="nc-service-icon"><Calculator /></div>
-                <span className="nc-service-tag">Cobranza Ágil</span>
+                <div className="nc-service-icon is-blue"><Users /></div>
+                <span className="nc-service-tag">Búsqueda Inversa · Cédula / RNC</span>
               </div>
-              <h3>Microcréditos Diarios y Semanales</h3>
-              <p>Microfinanciamiento con cobro diario (con salto automático de fines de semana), interdiario o semanal con seguimiento de balance al céntimo.</p>
+              <h3>Expediente de Clientes</h3>
+              <p>Registro integral con validación de Cédula, RNC o Pasaporte, datos laborales, familiares y 3 referencias personales. Búsqueda bidireccional que permite a un garante solicitar crédito sin duplicar datos.</p>
             </div>
             <div className="nc-service-meta">
-              <span>Filtro de calendario</span>
-              <strong>Exclusión Sáb / Dom</strong>
+              <span>Cero duplicidad</span>
+              <strong>Cliente ↔ Garante Cruzado</strong>
+            </div>
+          </article>
+
+          {/* 07. Arqueo y Cuadre de Caja */}
+          <article className="nc-service-card">
+            <div>
+              <div className="nc-service-card-top">
+                <div className="nc-service-icon is-amber"><Landmark /></div>
+                <span className="nc-service-tag">Cierre Diario · Métodos de Pago</span>
+              </div>
+              <h3>Arqueo y Cuadre de Caja</h3>
+              <p>Control diario de caja por cajero, desglose detallado de cobros en efectivo, transferencias bancarias o cheques, conciliación inmediata y balance de fondos disponibles en tiempo real.</p>
+            </div>
+            <div className="nc-service-meta">
+              <span>Conciliación</span>
+              <strong>Corte diario por cajero</strong>
+            </div>
+          </article>
+
+          {/* 08. Reportes Completos y Auditoría */}
+          <article className="nc-service-card">
+            <div>
+              <div className="nc-service-card-top">
+                <div className="nc-service-icon is-pink"><ChartNoAxesCombined /></div>
+                <span className="nc-service-tag">Métricas · Trazabilidad Total</span>
+              </div>
+              <h3>Reportes y Auditoría</h3>
+              <p>Métricas de cartera en tiempo real, desglose de créditos al día vs. vencidos, cálculo automático de mora configurable (% o $) y trazabilidad obligatoria con usuario y fecha en cada movimiento.</p>
+            </div>
+            <div className="nc-service-meta">
+              <span>Supervisión</span>
+              <strong>Cartera en Tiempo Real</strong>
+            </div>
+          </article>
+
+          {/* 09. Integridad Local y Modo Offline */}
+          <article className="nc-service-card">
+            <div>
+              <div className="nc-service-card-top">
+                <div className="nc-service-icon is-indigo"><Database /></div>
+                <span className="nc-service-tag">SQLite WAL · Modo Offline</span>
+              </div>
+              <h3>Integridad Local Offline</h3>
+              <p>Arquitectura relacional local de máxima velocidad y cero latencia. Transacciones ACID, claves foráneas activas y modo WAL para trabajar sin depender de conexión a servidores externos ni costos ocultos.</p>
+            </div>
+            <div className="nc-service-meta">
+              <span>Seguridad local</span>
+              <strong>ACID · Modo WAL</strong>
             </div>
           </article>
         </div>
