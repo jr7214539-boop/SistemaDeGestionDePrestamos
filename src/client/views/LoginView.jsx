@@ -16,9 +16,20 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [loginTheme, setLoginTheme] = useState(() => localStorage.getItem('sgp_theme') || 'dark');
+  const [loginTheme, setLoginTheme] = useState(() => localStorage.getItem('sgp_theme') || 'light');
   const [activeSection, setActiveSection] = useState('inicio');
   const mainRef = useRef(null);
+  const userInputRef = useRef(null);
+
+  const openLogin = () => {
+    const card = document.querySelector('.nc-direct-login-card');
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => userInputRef.current?.focus(), 300);
+    } else {
+      setIsLoginOpen(true);
+    }
+  };
 
   useEffect(() => {
     const sectionIds = ['inicio', 'servicios', 'plataforma', 'operacion', 'seguridad'];
@@ -68,11 +79,6 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
       localStorage.setItem('sgp_theme', next);
       return next;
     });
-  };
-
-  const openLogin = () => {
-    setError('');
-    setIsLoginOpen(true);
   };
 
   const handleSubmit = async (event) => {
@@ -150,155 +156,168 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
       </header>
 
       <section className="nc-public-hero" id="inicio">
-        {/* Atmósfera de profundidad fintech: Aurora y Malla de Luz */}
-        <div className="nc-hero-aurora" aria-hidden="true">
-          <span className="nc-aurora-blob is-blue" />
-          <span className="nc-aurora-blob is-cyan" />
-          <span className="nc-aurora-blob is-emerald" />
-          <span className="nc-aurora-blob is-purple" />
-          <div className="nc-hero-grid-mesh" />
-        </div>
-
         <div className="nc-public-hero-copy">
           <div className="nc-public-kicker-capsule">
             <span className="nc-kicker-dot" />
-            <span className="nc-public-kicker">CRÉDITO CON CRITERIO</span>
-            <span className="nc-kicker-tag">FINTECH SGP</span>
+            <span className="nc-public-kicker">SISTEMA DE GESTIÓN DE PRÉSTAMOS</span>
+            <span className="nc-kicker-tag">NEXO CRÉDITO</span>
           </div>
-          <h1>El control de tu cartera,<br /><em>sin perder el pulso.</em></h1>
-          <p>Plataforma integral de ingeniería crediticia: expedientes sin duplicación, amortización al céntimo ($0.00), cobranza con recibos POS y renovación atómica multi-contrato.</p>
-          <div className="nc-public-hero-actions">
-            <button type="button" onClick={openLogin} className="nc-btn-primary-glow"><span>Entrar a la plataforma</span> <ArrowRight /></button>
-            <a href="#servicios" className="nc-btn-secondary-glass">Ver servicios implementados</a>
+          <h1>Control de cartera<br /><em>con precisión bancaria.</em></h1>
+          <p>
+            Plataforma financiera integral para la originación, administración y cobranza de créditos personales. Diseñada para instituciones que demandan exactitud matemática al céntimo ($0.00), expedientes sin duplicidad y auditoría transaccional.
+          </p>
+
+          <div className="nc-banking-features">
+            <div className="nc-banking-feature-item">
+              <span className="nc-bf-check"><CheckCircle2 /></span>
+              <div>
+                <strong>3 Métodos de Amortización al Céntimo</strong>
+                <small>Saldo Insoluto (francés), Absoluto y Fijo con 9 tipos de frecuencia y cierre $0.00.</small>
+              </div>
+            </div>
+            <div className="nc-banking-feature-item">
+              <span className="nc-bf-check"><CheckCircle2 /></span>
+              <div>
+                <strong>Cobranza Trazable con Prelación Estricta</strong>
+                <small>Seguro → Mora → Cierre → Interés → Capital con recibos térmicos POS 80mm y A4.</small>
+              </div>
+            </div>
+            <div className="nc-banking-feature-item">
+              <span className="nc-bf-check"><CheckCircle2 /></span>
+              <div>
+                <strong>Renovación Atómica de 1 a 3 Créditos</strong>
+                <small>Consolidación y condonación en una sola transacción ACID con desembolso neto.</small>
+              </div>
+            </div>
           </div>
+
           <div className="nc-public-proof">
-            <span className="nc-proof-chip"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> 12 Clientes reales</span>
-            <span className="nc-proof-chip"><Banknote className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> 8 Préstamos activos</span>
-            <span className="nc-proof-chip"><ShieldCheck className="w-3.5 h-3.5 text-indigo-400 shrink-0" /> 62 Pruebas superadas</span>
+            <span className="nc-proof-chip"><Users className="w-3.5 h-3.5 text-blue-600 shrink-0" /> 12 Clientes registrados</span>
+            <span className="nc-proof-chip"><WalletCards className="w-3.5 h-3.5 text-indigo-600 shrink-0" /> 8 Préstamos activos</span>
+            <span className="nc-proof-chip"><ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> 62 Pruebas aprobadas</span>
           </div>
         </div>
 
-        <div className="nc-public-hero-visual" aria-label="Consola de mando financiera y cartera operativa">
-          <div className="nc-orbit nc-orbit-one" />
-          <div className="nc-orbit nc-orbit-two" />
-          <div className="nc-orbit nc-orbit-three" />
-
-          {/* Tarjeta Satélite 1: Cobro Aplicado (Arriba a la derecha) */}
-          <article className="nc-floating-note is-payment">
-            <div className="nc-note-icon is-emerald-glow">
-              <Receipt />
-            </div>
-            <div className="nc-note-content">
-              <div className="nc-note-badge is-green"><span className="nc-ping-mini" /> COBRO REGISTRADO</div>
-              <strong className="nc-note-amount">RD$12,450.00</strong>
-              <small>María Gómez · Cuota #2</small>
-            </div>
-          </article>
-
-          {/* Consola Maestra de Cartera (Centro Tridimensional con Glassmorphism) */}
-          <article className="nc-floating-statement">
-            <div className="nc-card-glass-reflection" aria-hidden="true" />
-            
-            <header className="nc-deck-header">
-              <div className="nc-deck-identity">
-                <span className="nc-live-pulse-dot" />
-                <span>CARTERA OPERATIVA</span>
+        <div className="nc-public-hero-login-dock">
+          <article className="nc-direct-login-card">
+            <header className="nc-direct-login-header">
+              <div className="nc-direct-badge">
+                <Lock className="w-3 h-3 text-blue-600" />
+                <span>ACCESO AUTORIZADO</span>
               </div>
-              <span className="nc-deck-live-tag">
-                <span className="nc-radar-ping" />
-                En tiempo real
-              </span>
+              <h2>Ingreso al Sistema</h2>
+              <p>Digita tus credenciales institucionales para acceder a la gestión de cartera.</p>
             </header>
 
-            <div className="nc-deck-balance-section">
-              <span className="nc-deck-balance-label">Balance administrado activo</span>
-              <div className="nc-deck-balance-row">
-                <h2>RD$408,973.62</h2>
-                <span className="nc-deck-growth-badge">
-                  <TrendingUp className="w-3.5 h-3.5" /> +18.4%
-                </span>
+            {error && (
+              <div className="nc-login-error" role="alert">
+                <AlertCircle />
+                <span>{error}</span>
               </div>
-            </div>
+            )}
 
-            {/* Sparkline Chart Dinámico con Área Iluminada */}
-            <div className="nc-deck-sparkline">
-              <svg viewBox="0 0 340 54" fill="none" className="nc-sparkline-svg" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="deckSparkArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
-                    <stop offset="70%" stopColor="#818cf8" stopOpacity="0.12" />
-                    <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.0" />
-                  </linearGradient>
-                  <linearGradient id="deckSparkStroke" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#38bdf8" />
-                    <stop offset="45%" stopColor="#6366f1" />
-                    <stop offset="85%" stopColor="#10b981" />
-                    <stop offset="100%" stopColor="#34d399" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M0,42 C35,38 65,48 95,28 C125,12 155,25 185,18 C215,10 245,22 275,8 C295,3 320,12 340,6 L340,54 L0,54 Z"
-                  fill="url(#deckSparkArea)"
-                />
-                <path
-                  d="M0,42 C35,38 65,48 95,28 C125,12 155,25 185,18 C215,10 245,22 275,8 C295,3 320,12 340,6"
-                  stroke="url(#deckSparkStroke)"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                />
-                <circle cx="340" cy="6" r="3.5" fill="#34d399" />
-                <circle cx="340" cy="6" r="7" fill="#34d399" opacity="0.35" />
-              </svg>
-            </div>
+            <form className="nc-direct-login-form" onSubmit={handleSubmit}>
+              <label>
+                <span>Usuario</span>
+                <div className="nc-login-input">
+                  <User />
+                  <input
+                    ref={userInputRef}
+                    value={usuario}
+                    onChange={(event) => setUsuario(event.target.value)}
+                    placeholder="Escribe tu usuario"
+                    autoComplete="username"
+                    required
+                  />
+                </div>
+              </label>
 
-            {/* Barra de Distribución Segmentada Luminosa */}
-            <div className="nc-statement-track-wrapper">
-              <div className="nc-statement-track">
-                <span className="nc-track-segment is-current" style={{ width: '76%' }} title="76% Al día" />
-                <span className="nc-track-segment is-grace" style={{ width: '16%' }} title="16% En gracia" />
-                <span className="nc-track-segment is-late" style={{ width: '8%' }} title="8% En gestión" />
-              </div>
-            </div>
+              <label>
+                <span>Contraseña</span>
+                <div className="nc-login-input">
+                  <Lock />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Escribe tu contraseña"
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </button>
+                </div>
+              </label>
 
-            {/* Footer con 3 Indicadores Clave */}
-            <footer className="nc-deck-footer">
-              <div className="nc-stat-box">
-                <small>CONTRATOS</small>
-                <strong>7 Activos</strong>
+              <div className="nc-login-form-options">
+                <label className="nc-login-remember">
+                  <input
+                    type="checkbox"
+                    checked={rememberUser}
+                    onChange={(event) => setRememberUser(event.target.checked)}
+                  />
+                  <span>Recordar usuario</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowAccessHelp((visible) => !visible)}
+                >
+                  ¿Problemas de acceso?
+                </button>
               </div>
-              <div className="nc-stat-box is-highlight">
-                <small>ESTADO CARTERA</small>
-                <strong className="text-emerald-400">76% Al día</strong>
+
+              {showAccessHelp && (
+                <p className="nc-login-help">
+                  Solicita al administrador general validar tu usuario, rol o restablecer contraseña.
+                </p>
+              )}
+
+              <button
+                className="nc-direct-login-submit"
+                type="submit"
+                disabled={isLoading}
+              >
+                <span>{isLoading ? 'Verificando credenciales…' : 'Iniciar Sesión'}</span>
+                <ArrowRight />
+              </button>
+
+              <div className="nc-quick-roles-tray">
+                <span className="nc-quick-roles-title">Accesos Rápidos de Prueba:</span>
+                <div className="nc-quick-roles-grid">
+                  <button
+                    type="button"
+                    onClick={() => { setUsuario('admin'); setPassword('admin123'); setError(''); }}
+                    title="Administrador (Acceso Total)"
+                  >
+                    👑 Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setUsuario('oficial'); setPassword('oficial123'); setError(''); }}
+                    title="Oficial (Créditos y Renovaciones)"
+                  >
+                    📋 Oficial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setUsuario('cajero'); setPassword('cajero123'); setError(''); }}
+                    title="Cajero (Cobranzas y Caja)"
+                  >
+                    💵 Cajero
+                  </button>
+                </div>
               </div>
-              <div className="nc-stat-box">
-                <small>AJUSTE FINAL</small>
-                <strong className="text-cyan-400">$0.00 Exacto</strong>
-              </div>
+            </form>
+
+            <footer className="nc-direct-login-footer">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Conexión encriptada · Auditoría transaccional por usuario</span>
             </footer>
-          </article>
-
-          {/* Tarjeta Satélite 2: Renovación Unificada (Abajo a la izquierda) */}
-          <article className="nc-floating-note is-renewal">
-            <div className="nc-note-icon is-purple-glow">
-              <RefreshCcw />
-            </div>
-            <div className="nc-note-content">
-              <div className="nc-note-badge is-purple"><Sparkles className="w-2.5 h-2.5" /> RENOVACIÓN ATÓMICA</div>
-              <strong className="nc-note-amount">3 Contratos Unidos</strong>
-              <small>Desembolso neto calculado</small>
-            </div>
-          </article>
-
-          {/* Tarjeta Satélite 3: Calificación y Scoring (Abajo a la derecha) */}
-          <article className="nc-floating-note is-scoring">
-            <div className="nc-note-icon is-gold-glow">
-              <ShieldCheck />
-            </div>
-            <div className="nc-note-content">
-              <div className="nc-note-badge is-gold">GARANTÍA VERIFICADA</div>
-              <strong className="nc-note-amount">Calificación AAA</strong>
-              <small>Capacidad evaluada</small>
-            </div>
           </article>
         </div>
       </section>
