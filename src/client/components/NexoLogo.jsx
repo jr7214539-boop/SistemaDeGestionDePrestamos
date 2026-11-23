@@ -13,7 +13,7 @@ import React from 'react';
  *   de crecimiento patrimonial y destello de solvencia.
  * - Corona de hojas de laurel esculpidas en oro en los flancos.
  */
-export default function NexoLogo({ size = 40, className = '', title = 'Nexo Crédito' }) {
+export default function NexoLogo({ size = 52, className = '', title = 'Nexo Crédito' }) {
   return (
     <svg
       width={size}

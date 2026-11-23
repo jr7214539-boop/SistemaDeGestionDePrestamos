@@ -174,14 +174,14 @@ export function App() {
             <button 
               type="button" 
               onClick={() => setCurrentView('dashboard')} 
-              className="flex items-center space-x-2.5 shrink-0 text-left cursor-pointer group"
+              className="flex items-center space-x-3 shrink-0 text-left cursor-pointer group"
             >
-              <NexoLogo size={38} className="shrink-0 drop-shadow-md group-hover:scale-105 transition-transform" />
+              <NexoLogo size={48} className="shrink-0 drop-shadow-md group-hover:scale-105 transition-transform" />
               <div>
-                <span className="block text-sm font-black text-slate-900 tracking-tight leading-none">
+                <span className="block text-base font-black text-slate-900 tracking-tight leading-none">
                   Nexo Crédito
                 </span>
-                <span className="block text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-600 mt-0.5">
+                <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 mt-1">
                   SGP Préstamos
                 </span>
               </div>
