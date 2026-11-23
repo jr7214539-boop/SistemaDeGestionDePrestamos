@@ -13,13 +13,13 @@ import {
   LogOut, 
   BadgeDollarSign, 
   ShieldCheck, 
-  Landmark, 
   Sparkles,
   ChevronDown,
   KeyRound,
   Camera,
   User
 } from 'lucide-react';
+import NexoLogo from './components/NexoLogo';
 import { DashboardView } from './views/DashboardView';
 import { ClientesView } from './views/ClientesView';
 import { AperturaPrestamosView } from './views/AperturaPrestamosView';
@@ -176,9 +176,7 @@ export function App() {
               onClick={() => setCurrentView('dashboard')} 
               className="flex items-center space-x-2.5 shrink-0 text-left cursor-pointer group"
             >
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-500 flex items-center justify-center text-white font-black text-sm shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform">
-                <Landmark className="w-4.5 h-4.5" strokeWidth={2.4} />
-              </div>
+              <NexoLogo size={38} className="shrink-0 drop-shadow-md group-hover:scale-105 transition-transform" />
               <div>
                 <span className="block text-sm font-black text-slate-900 tracking-tight leading-none">
                   Nexo Crédito

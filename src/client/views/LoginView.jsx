@@ -4,6 +4,7 @@ import {
   EyeOff, FileCheck2, FileText, Landmark, Lock, MessageSquare, Moon, Receipt,
   RefreshCcw, RefreshCw, ShieldCheck, Sun, User, Users, WalletCards, X, Layers
 } from 'lucide-react';
+import NexoLogo from '../components/NexoLogo';
 import { api } from '../services/api';
 
 export const LoginView = ({ onLoginSuccess, onNotify }) => {
@@ -103,7 +104,7 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
     <main ref={mainRef} className={`nc-login-page nc-login-site is-${loginTheme}`}>
       <header className="nc-public-header">
         <a className="nc-public-brand" href="#inicio" aria-label="Nexo Crédito, ir al inicio">
-          <span><Landmark /></span><div><strong>Nexo Crédito</strong><small>SGP Préstamos</small></div>
+          <NexoLogo size={42} className="nc-brand-logo" /><div><strong>Nexo Crédito</strong><small>SGP Préstamos</small></div>
         </a>
         <nav aria-label="Navegación de inicio">
           <a
@@ -385,7 +386,7 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             <button type="button" className="nc-access-close" onClick={() => setIsLoginOpen(false)} aria-label="Cerrar"><X /></button>
             <section className="nc-login-visual">
               <div className="nc-login-visual-grid" aria-hidden="true" />
-              <header className="nc-login-brand"><span><Landmark /></span><div><strong>Nexo Crédito</strong><small>SGP Préstamos</small></div></header>
+              <header className="nc-login-brand"><NexoLogo size={42} className="nc-brand-logo" /><div><strong>Nexo Crédito</strong><small>SGP Préstamos</small></div></header>
               <div className="nc-login-message"><span className="nc-login-kicker">ACCESO PARA EL EQUIPO</span><h1>Decide.<br />Cobra.<br /><em>Crece.</em></h1><p>Todo el control de la cartera en un espacio seguro y organizado.</p></div>
               <div className="nc-login-ledger">
                 <div className="nc-login-ledger-head"><span>Actividad de cartera</span><strong>En línea</strong></div>
@@ -398,7 +399,7 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             </section>
 
             <section className="nc-login-form-panel">
-              <div className="nc-login-mobile-brand"><Landmark /><strong>Nexo Crédito</strong></div>
+              <div className="nc-login-mobile-brand"><NexoLogo size={32} className="nc-brand-logo" /><strong>Nexo Crédito</strong></div>
               <div className="nc-login-heading"><span className="nc-login-kicker">ÁREA PRIVADA</span><h2 id="loginTitle">Bienvenido<br />de vuelta</h2><p>Ingresa tus credenciales autorizadas para acceder a la gestión de cartera.</p></div>
               {error && <div className="nc-login-error" role="alert"><AlertCircle /><span>{error}</span></div>}
               <form className="nc-login-form" onSubmit={handleSubmit}>
