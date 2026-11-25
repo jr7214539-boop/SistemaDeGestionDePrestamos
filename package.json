@@ -4,9 +4,9 @@
   "description": "Sistema completo para la gestión de préstamos personales, clientes, garantes, amortizaciones, recibos y renovaciones.",
   "type": "module",
   "scripts": {
-    "dev:server": "node --watch src/server/index.js",
+    "dev:server": "node --watch --watch-path=src/server src/server/index.js",
     "dev:client": "vite",
-    "dev": "concurrently \"node --watch src/server/index.js\" \"vite\"",
+    "dev": "concurrently \"node --watch --watch-path=src/server src/server/index.js\" \"vite\"",
     "build": "vite build",
     "test": "node test/run_tests.js",
     "start": "node src/server/index.js",
