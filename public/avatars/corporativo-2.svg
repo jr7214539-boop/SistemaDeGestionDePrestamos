@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Avatar corporativo azul">
+  <rect width="160" height="160" rx="32" fill="#e4edf6"/>
+  <circle cx="80" cy="59" r="30" fill="#9c684c"/>
+  <path d="M50 52c3-24 14-35 31-35 24 0 36 14 34 39-12-7-22-15-29-25-7 11-19 18-36 21Z" fill="#172a3a"/>
+  <path d="M27 160c4-42 24-64 53-64s49 22 53 64" fill="#315b79"/>
+  <path d="m63 99 17 19 17-19 7 61H56Z" fill="#f6f8fa"/>
+  <path d="m77 116 6 0 5 44H72Z" fill="#18384f"/>
+</svg>

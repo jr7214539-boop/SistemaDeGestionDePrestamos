@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from './Modal';
 import { Plus, Edit2, CheckCircle2, XCircle, Save } from 'lucide-react';
 import { api } from '../services/api';
+import { sanitizePersonName } from '../utils/inputValidation';
 
 export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNotify }) {
   const [tipos, setTipos] = useState([]);
@@ -25,17 +26,17 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
     }
   };
 
+  const resetForm = () => {
+    setEditingId(null);
+    setFormData({ nombre: '', descripcion: '', estado: 'Activo' });
+  };
+
   useEffect(() => {
     if (isOpen) {
       loadTipos();
       resetForm();
     }
   }, [isOpen]);
-
-  const resetForm = () => {
-    setEditingId(null);
-    setFormData({ nombre: '', descripcion: '', estado: 'Activo' });
-  };
 
   const handleEdit = (item) => {
     setEditingId(item.id);
@@ -81,9 +82,9 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
     <Modal isOpen={isOpen} onClose={onClose} title="Mantenimiento de Tipos de Préstamo" maxWidth="max-w-3xl">
       <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
         {/* Formulario Crear/Editar */}
-        <div className="md:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <div className="nc-loan-type-form md:col-span-2 bg-[#f5f3ed] p-4 rounded-xl border border-[#dfe2dc]">
           <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center space-x-1.5">
-            {editingId ? <Edit2 className="w-4 h-4 text-indigo-600" /> : <Plus className="w-4 h-4 text-indigo-600" />}
+            {editingId ? <Edit2 className="w-4 h-4 text-emerald-800" /> : <Plus className="w-4 h-4 text-emerald-800" />}
             <span>{editingId ? 'Modificar Tipo' : 'Nuevo Tipo'}</span>
           </h4>
 
@@ -94,9 +95,9 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
                 type="text"
                 required
                 value={formData.nombre}
-                onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, nombre: sanitizePersonName(e.target.value) })}
                 placeholder="Ej. Personal, Vehículo, PYME"
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700 bg-white"
               />
             </div>
 
@@ -107,7 +108,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
                 value={formData.descripcion}
                 onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
                 placeholder="Breve detalle sobre este tipo de crédito..."
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700 bg-white"
               />
             </div>
 
@@ -116,7 +117,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
               <select
                 value={formData.estado}
                 onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700 bg-white"
               >
                 <option value="Activo">Activo</option>
                 <option value="Inactivo">Inactivo</option>
@@ -126,7 +127,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
             <div className="flex items-center space-x-2 pt-2">
               <button
                 type="submit"
-                className="flex-1 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold transition-all flex items-center justify-center space-x-1"
+                className="flex-1 py-1.5 px-3 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-semibold transition-all flex items-center justify-center space-x-1"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{editingId ? 'Actualizar' : 'Guardar'}</span>
@@ -135,7 +136,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="py-1.5 px-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-medium"
+                  className="nc-loan-type-cancel py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition-colors"
                 >
                   Cancelar
                 </button>
@@ -194,7 +195,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
                         <button
                           type="button"
                           onClick={() => handleEdit(t)}
-                          className="p-1 rounded text-indigo-600 hover:bg-indigo-50"
+                          className="p-1 rounded text-emerald-800 hover:bg-emerald-50"
                           title="Editar"
                         >
                           <Edit2 className="w-3.5 h-3.5" />

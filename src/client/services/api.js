@@ -75,6 +75,10 @@ export const api = {
   },
   getClienteById: (id) => request(`/clientes/${id}`),
   getClienteByDoc: (doc) => request(`/clientes/by-doc/${encodeURIComponent(doc)}`),
+  geocodificarDireccion: (direccion) => request(`/geocodificacion?direccion=${encodeURIComponent(direccion)}`),
+  obtenerDireccionPorCoordenadas: (latitud, longitud) => request(
+    `/geocodificacion/inversa?latitud=${encodeURIComponent(latitud)}&longitud=${encodeURIComponent(longitud)}`
+  ),
   saveCliente: (data) => request('/clientes', { method: 'POST', body: data }),
   setClienteEstado: (id, estado) => request(`/clientes/${id}/estado`, { method: 'PATCH', body: { estado } }),
 
@@ -99,7 +103,11 @@ export const api = {
     return request(`/recibos${q ? `?${q}` : ''}`);
   },
   getReciboById: (id) => request(`/recibos/${id}`),
-  aplicarPago: (data) => request('/recibos', { method: 'POST', body: data }),
+  aplicarPago: (data) => request('/recibos', {
+    method: 'POST',
+    headers: data.idempotency_key ? { 'Idempotency-Key': data.idempotency_key } : {},
+    body: data
+  }),
   enviarReciboEmail: (id, data) => request(`/recibos/${id}/email`, { method: 'POST', body: data }),
 
   // Renovaciones

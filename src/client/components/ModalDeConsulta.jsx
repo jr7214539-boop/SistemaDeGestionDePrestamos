@@ -70,22 +70,16 @@ export function ModalDeConsulta({
             value={searchTerm}
             onChange={handleSearch}
             placeholder={searchPlaceholder}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all bg-white"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700 transition-all bg-white"
             autoFocus
           />
-        </div>
-
-        {/* Informative Hint */}
-        <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
-          <span>💡 Consejo: Haga doble clic sobre la fila para seleccionar de inmediato, o un clic y presione "Seleccionar".</span>
-          <span>{filteredData.length} registros encontrados</span>
         </div>
 
         {/* Data Table */}
         <div className="nc-consulta-table overflow-x-auto rounded-xl border border-slate-200 overflow-y-auto">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center h-48 space-y-2 text-slate-400">
-              <RefreshCw className="w-6 h-6 animate-spin text-indigo-500" />
+              <RefreshCw className="w-6 h-6 animate-spin text-emerald-700" />
               <span className="text-sm">Cargando registros...</span>
             </div>
           ) : filteredData.length === 0 ? (
@@ -113,15 +107,15 @@ export function ModalDeConsulta({
                       key={item[idField] || index}
                       onClick={() => handleRowClick(item)}
                       onDoubleClick={() => handleRowDoubleClick(item)}
-                      className={`cursor-pointer transition-colors duration-150 select-none ${
+                      className={`nc-consulta-row cursor-pointer transition-colors duration-150 select-none ${
                         isSelected
-                          ? 'bg-indigo-50/80 text-indigo-950 font-medium ring-1 ring-inset ring-indigo-400'
+                          ? 'is-selected bg-emerald-50/80 text-emerald-950 font-medium ring-1 ring-inset ring-emerald-500'
                           : 'hover:bg-slate-50/80 text-slate-700'
                       }`}
                     >
                       <td className="py-2.5 px-3 text-center text-xs text-slate-400">
                         {isSelected ? (
-                          <div className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center mx-auto">
+                          <div className="w-5 h-5 rounded-full bg-emerald-800 text-white flex items-center justify-center mx-auto">
                             <Check className="w-3 h-3 stroke-[3]" />
                           </div>
                         ) : (
@@ -142,7 +136,7 @@ export function ModalDeConsulta({
         </div>
 
         {/* Modal Actions */}
-        <div className="sticky bottom-0 z-10 flex items-center justify-end space-x-3 pt-3 pb-1 border-t border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="nc-consulta-actions sticky bottom-0 z-10 flex items-center justify-end space-x-3 pt-3 pb-1 border-t border-slate-200/80 bg-white/95 backdrop-blur-md">
           <button
             type="button"
             onClick={onClose}
@@ -156,7 +150,7 @@ export function ModalDeConsulta({
             onClick={handleConfirmSelect}
             className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center space-x-1.5 ${
               selectedItem
-                ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:-translate-y-0.5 active:translate-y-0 text-white shadow-lg shadow-indigo-600/20 cursor-pointer'
+                ? 'bg-emerald-800 hover:bg-emerald-900 hover:-translate-y-0.5 active:translate-y-0 text-white shadow-lg shadow-emerald-900/15 cursor-pointer'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             }`}
           >

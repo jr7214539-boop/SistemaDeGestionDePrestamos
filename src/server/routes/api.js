@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { db, initDatabase } from '../db/database.js';
 import { clienteService } from '../services/clienteService.js';
 import { tipoPrestamoService } from '../services/tipoPrestamoService.js';
@@ -7,15 +8,37 @@ import { reciboService } from '../services/reciboService.js';
 import { renovacionService } from '../services/renovacionService.js';
 import { authService } from '../services/authService.js';
 import { cajaService } from '../services/cajaService.js';
+import { geocodificacionService } from '../services/geocodificacionService.js';
+import { emailService } from '../services/emailService.js';
 
 const router = express.Router();
+const isProduction = process.env.NODE_ENV === 'production';
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: {
+    success: false,
+    error: 'Demasiados intentos de acceso. Espere 15 minutos antes de volver a intentarlo.'
+  }
+});
+
+const internalError = (res, error) => {
+  if (!isProduction) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+  return res.status(500).json({ success: false, error: 'Ocurrió un error interno. Intente nuevamente.' });
+};
 
 // Middleware de extracción de token Bearer
-router.use((req, res, next) => {
+router.use(async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.substring(7);
-    const user = authService.verifyToken(token);
+    const user = await authService.verifyToken(token);
     if (user) {
       req.user = user;
     }
@@ -62,25 +85,26 @@ const getUsuarioActivo = (req) => {
 // -------------------------------------------------------------
 // AUTENTICACIÓN Y USUARIOS (LOGIN & RBAC)
 // -------------------------------------------------------------
-router.post('/auth/login', (req, res) => {
+router.post('/auth/login', loginLimiter, async (req, res) => {
   try {
     const { usuario, password } = req.body;
-    const result = authService.login(usuario, password);
+    const result = await authService.login(usuario, password);
     res.json({ success: true, data: result, message: `Bienvenido(a), ${result.user.nombre}.` });
   } catch (error) {
     res.status(401).json({ success: false, error: error.message });
   }
 });
 
-router.get('/auth/me', requireAuth, (req, res) => {
+router.get('/auth/me', requireAuth, async (req, res) => {
   res.json({ success: true, data: req.user });
 });
 
 // Cambiar contraseña del usuario activo
-router.put('/auth/cambiar-password', requireAuth, (req, res) => {
+router.put('/auth/cambiar-password', requireAuth, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    authService.cambiarPassword(req.user.id, currentPassword, newPassword);
+    const token = req.headers.authorization?.substring(7) || null;
+    await authService.cambiarPassword(req.user.id, currentPassword, newPassword, token);
     res.json({ success: true, message: 'Contraseña actualizada exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
@@ -88,10 +112,10 @@ router.put('/auth/cambiar-password', requireAuth, (req, res) => {
 });
 
 // Actualizar foto de perfil del usuario activo
-router.put('/auth/foto', requireAuth, (req, res) => {
+router.put('/auth/foto', requireAuth, async (req, res) => {
   try {
     const { foto } = req.body;
-    const user = authService.actualizarFoto(req.user.id, foto);
+    const user = await authService.actualizarFoto(req.user.id, foto);
     res.json({ success: true, data: user, message: 'Foto de perfil actualizada exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
@@ -99,54 +123,54 @@ router.put('/auth/foto', requireAuth, (req, res) => {
 });
 
 // Actualizar datos personales de perfil
-router.put('/auth/perfil', requireAuth, (req, res) => {
+router.put('/auth/perfil', requireAuth, async (req, res) => {
   try {
     const { nombre, correo } = req.body;
-    const user = authService.actualizarPerfil(req.user.id, { nombre, correo });
+    const user = await authService.actualizarPerfil(req.user.id, { nombre, correo });
     res.json({ success: true, data: user, message: 'Perfil actualizado exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.post('/auth/logout', requireAuth, (req, res) => {
+router.post('/auth/logout', requireAuth, async (req, res) => {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    authService.logout(authHeader.substring(7));
+    await authService.logout(authHeader.substring(7));
   }
   res.json({ success: true, message: 'Sesión cerrada exitosamente.' });
 });
 
-router.get('/usuarios', requireRole('Administrador'), (req, res) => {
+router.get('/usuarios', requireRole('Administrador'), async (req, res) => {
   try {
-    const usuarios = authService.getAll();
+    const usuarios = await authService.getAll();
     res.json({ success: true, data: usuarios });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.post('/usuarios', requireRole('Administrador'), (req, res) => {
+router.post('/usuarios', requireRole('Administrador'), async (req, res) => {
   try {
-    const usuario = authService.create(req.body);
+    const usuario = await authService.create(req.body);
     res.status(201).json({ success: true, data: usuario, message: 'Usuario creado exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.put('/usuarios/:id', requireRole('Administrador'), (req, res) => {
+router.put('/usuarios/:id', requireRole('Administrador'), async (req, res) => {
   try {
-    const usuario = authService.update(req.params.id, req.body);
+    const usuario = await authService.update(req.params.id, req.body);
     res.json({ success: true, data: usuario, message: 'Usuario actualizado exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.put('/usuarios/:id/estado', requireRole('Administrador'), (req, res) => {
+router.put('/usuarios/:id/estado', requireRole('Administrador'), async (req, res) => {
   try {
-    const usuario = authService.setEstado(req.params.id, req.body.estado);
+    const usuario = await authService.setEstado(req.params.id, req.body.estado);
     res.json({ success: true, data: usuario, message: 'Estado del usuario actualizado.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
@@ -156,41 +180,98 @@ router.put('/usuarios/:id/estado', requireRole('Administrador'), (req, res) => {
 // -------------------------------------------------------------
 // ARQUEO Y CIERRE DE CAJA DIARIO
 // -------------------------------------------------------------
-router.get('/caja/arqueo', requireRole('Administrador', 'Cajero'), (req, res) => {
+router.get('/caja/arqueo', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
     const { fecha, usuario } = req.query;
-    const data = cajaService.getArqueo({ fecha, usuario });
+    const data = await cajaService.getArqueo({ fecha, usuario });
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
 // -------------------------------------------------------------
 // DASHBOARD & RESUMEN
 // -------------------------------------------------------------
-router.get('/dashboard', requireAuth, (req, res) => {
+router.get('/dashboard', requireAuth, async (req, res) => {
   try {
-    const totalClientes = db.prepare("SELECT count(*) as count FROM clientes WHERE estado = 'Activo'").get().count;
-    const prestamosActivos = db.prepare("SELECT count(*) as count, COALESCE(SUM(capital_pendiente), 0) as cartera FROM prestamos WHERE estado = 'Activo'").get();
-    const totalPrestado = db.prepare("SELECT COALESCE(SUM(monto), 0) as total FROM prestamos").get().total;
-    const totalCobrado = db.prepare("SELECT COALESCE(SUM(monto_recibido), 0) as total FROM recibos_ingreso WHERE estado = 'Activo'").get().total;
+    const totalClientes = (await db.prepare("SELECT count(*) as count FROM clientes WHERE estado = 'Activo'").get()).count;
+    const prestamosActivos = await db.prepare("SELECT count(*) as count, COALESCE(SUM(capital_pendiente), 0) as cartera FROM prestamos WHERE estado = 'Activo'").get();
+    const totalPrestado = (await db.prepare("SELECT COALESCE(SUM(monto), 0) as total FROM prestamos").get()).total;
+    const totalCobrado = (await db.prepare("SELECT COALESCE(SUM(monto_recibido), 0) as total FROM recibos_ingreso WHERE estado = 'Activo'").get()).total;
     
     // Cuotas vencidas
-    const hoyStr = new Date().toISOString().split('T')[0];
-    const vencidas = db.prepare(`
-      SELECT count(*) as count, COALESCE(SUM(valor_cuota - capital_pagado - interes_pagado), 0) as monto
-      FROM prestamos_cuotas 
-      WHERE estado != 'Pagada' AND fecha_pago < ?
+    const ahora = new Date();
+    const hoyStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santo_Domingo',
+      year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(ahora);
+    const horaCorte = new Intl.DateTimeFormat('es-DO', {
+      timeZone: 'America/Santo_Domingo',
+      hour: '2-digit', minute: '2-digit', hour12: true
+    }).format(ahora);
+    await prestamoService.sincronizarCuotasVencidas(hoyStr);
+    const vencidas = await db.prepare(`
+      SELECT count(*) as count,
+             COALESCE(SUM(
+               MAX(0, pc.capital - pc.capital_pagado) +
+               MAX(0, pc.interes - pc.interes_pagado) +
+               MAX(0, pc.seguro - pc.seguro_pagado) +
+               MAX(0, pc.gasto_cierre - pc.gasto_cierre_pagado) +
+               MAX(0, pc.mora_acumulada - pc.mora_pagada)
+             ), 0) as monto
+      FROM prestamos_cuotas pc
+      JOIN prestamos p ON p.id = pc.prestamo_id
+      WHERE pc.estado != 'Pagada' AND pc.fecha_pago < ? AND p.estado = 'Activo'
     `).get(hoyStr);
 
-    const cobradoHoy = db.prepare(`
+    const distribucionCapital = await db.prepare(`
+      WITH cartera_clasificada AS (
+        SELECT p.id,
+               MAX(0, p.capital_pendiente) AS capital_pendiente,
+               CASE
+                 WHEN EXISTS (
+                   SELECT 1 FROM prestamos_cuotas pc
+                   WHERE pc.prestamo_id = p.id
+                     AND pc.estado != 'Pagada'
+                     AND pc.fecha_pago < ?
+                 ) THEN 'Vencido'
+                 WHEN EXISTS (
+                   SELECT 1 FROM prestamos_cuotas pc
+                   WHERE pc.prestamo_id = p.id
+                     AND pc.estado != 'Pagada'
+                     AND pc.fecha_pago <= date(?, '+14 days')
+                 ) THEN 'Por Vencer'
+                 ELSE 'Al Día'
+               END AS clasificacion
+        FROM prestamos p
+        WHERE p.estado = 'Activo' AND p.capital_pendiente > 0
+      )
+      SELECT COALESCE(SUM(capital_pendiente), 0) AS total,
+             COALESCE(SUM(CASE WHEN clasificacion = 'Al Día' THEN capital_pendiente ELSE 0 END), 0) AS al_dia,
+             COALESCE(SUM(CASE WHEN clasificacion = 'Por Vencer' THEN capital_pendiente ELSE 0 END), 0) AS por_vencer,
+             COALESCE(SUM(CASE WHEN clasificacion = 'Vencido' THEN capital_pendiente ELSE 0 END), 0) AS vencido
+      FROM cartera_clasificada
+    `).get(hoyStr, hoyStr);
+
+    const capitalClasificado = Number(distribucionCapital.total || 0);
+    const porcentajePorVencer = capitalClasificado > 0
+      ? Number(((Number(distribucionCapital.por_vencer) / capitalClasificado) * 100).toFixed(1))
+      : 0;
+    const porcentajeVencido = capitalClasificado > 0
+      ? Number(((Number(distribucionCapital.vencido) / capitalClasificado) * 100).toFixed(1))
+      : 0;
+    const porcentajeAlDia = capitalClasificado > 0
+      ? Number(Math.max(0, 100 - porcentajePorVencer - porcentajeVencido).toFixed(1))
+      : 0;
+
+    const cobradoHoy = (await db.prepare(`
       SELECT COALESCE(SUM(monto_recibido), 0) as total
       FROM recibos_ingreso
       WHERE estado = 'Activo' AND fecha = ?
-    `).get(hoyStr).total;
+    `).get(hoyStr)).total;
 
-    const cobrosAgrupados = db.prepare(`
+    const cobrosAgrupados = await db.prepare(`
       SELECT fecha, ROUND(SUM(monto_recibido), 2) as total
       FROM recibos_ingreso
       WHERE estado = 'Activo' AND fecha BETWEEN date(?, '-11 days') AND ?
@@ -206,24 +287,36 @@ router.get('/dashboard', requireAuth, (req, res) => {
       return { fecha: fechaStr, total: cobrosPorFecha.get(fechaStr) || 0 };
     });
 
-    const vencidasRecientes = db.prepare(`
+    const vencidasRecientes = await db.prepare(`
       SELECT MIN(pc.id) as id,
              MIN(pc.fecha_pago) as fecha_pago,
-             ROUND(SUM(MAX(0, pc.valor_cuota - pc.capital_pagado - pc.interes_pagado)), 2) as monto_pendiente,
+             ROUND(SUM(
+               MAX(0, pc.capital - pc.capital_pagado) +
+               MAX(0, pc.interes - pc.interes_pagado) +
+               MAX(0, pc.seguro - pc.seguro_pagado) +
+               MAX(0, pc.gasto_cierre - pc.gasto_cierre_pagado) +
+               MAX(0, pc.mora_acumulada - pc.mora_pagada)
+             ), 2) as monto_pendiente,
              p.id as prestamo_id, p.numero,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo
       FROM prestamos_cuotas pc
       JOIN prestamos p ON p.id = pc.prestamo_id
       JOIN clientes c ON c.id = p.cliente_id
-      WHERE pc.estado != 'Pagada' AND pc.fecha_pago < ?
+      WHERE pc.estado != 'Pagada' AND pc.fecha_pago < ? AND p.estado = 'Activo'
       GROUP BY p.id, p.numero, c.id, c.nombres, c.apellidos
       ORDER BY MIN(pc.fecha_pago) ASC, MIN(pc.id) ASC
       LIMIT 3
     `).all(hoyStr);
 
-    const agendaCobros = db.prepare(`
+    const agendaCobros = await db.prepare(`
       SELECT pc.id, pc.numero_cuota, pc.fecha_pago,
-             ROUND(MAX(0, pc.valor_cuota - pc.capital_pagado - pc.interes_pagado), 2) as monto_pendiente,
+             ROUND(
+               MAX(0, pc.capital - pc.capital_pagado) +
+               MAX(0, pc.interes - pc.interes_pagado) +
+               MAX(0, pc.seguro - pc.seguro_pagado) +
+               MAX(0, pc.gasto_cierre - pc.gasto_cierre_pagado) +
+               MAX(0, pc.mora_acumulada - pc.mora_pagada),
+             2) as monto_pendiente,
              p.id as prestamo_id, p.numero as prestamo_numero,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
              c.numero_documento as cliente_documento,
@@ -241,10 +334,10 @@ router.get('/dashboard', requireAuth, (req, res) => {
     `).all(hoyStr, hoyStr);
 
     // Préstamos recientes
-    const recientes = prestamoService.getAll({ limit: 10 });
+    const recientes = await prestamoService.getAll({ limit: 10 });
 
     // Recibos recientes
-    const recibosRecientes = reciboService.getAll({ limit: 5 });
+    const recibosRecientes = await reciboService.getAll({ limit: 5 });
 
     res.json({
       success: true,
@@ -264,10 +357,13 @@ router.get('/dashboard', requireAuth, (req, res) => {
           montoExigible: vencidas.monto
         },
         distribucionCartera: {
-          porcentajeAlDia: 76,
-          porcentajePorVencer: 15,
-          porcentajeVencido: 9
+          porcentajeAlDia,
+          porcentajePorVencer,
+          porcentajeVencido,
+          base: 'capital_pendiente'
         },
+        fechaCorte: hoyStr,
+        horaCorte,
         agendaCobros,
         cuotasVencidasRecientes: vencidasRecientes,
         prestamosRecientes: recientes,
@@ -276,68 +372,98 @@ router.get('/dashboard', requireAuth, (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
 // -------------------------------------------------------------
 // CATÁLOGOS BASE
 // -------------------------------------------------------------
-router.get('/catalogos', requireAuth, (req, res) => {
+router.get('/catalogos', requireAuth, async (req, res) => {
   try {
-    const data = prestamoService.getCatalogos();
+    const data = await prestamoService.getCatalogos();
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
 // -------------------------------------------------------------
 // MÓDULO 1: CLIENTES Y GARANTES
 // -------------------------------------------------------------
-router.get('/clientes', requireAuth, (req, res) => {
+router.get('/geocodificacion', requireRole('Administrador', 'Oficial'), async (req, res) => {
+  try {
+    const ubicacion = await geocodificacionService.buscar(req.query.direccion || '');
+    if (!ubicacion) {
+      return res.status(404).json({ success: false, error: 'No se encontró esa dirección en el mapa.' });
+    }
+    res.json({ success: true, data: ubicacion });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+router.get('/geocodificacion/inversa', requireRole('Administrador', 'Oficial'), async (req, res) => {
+  try {
+    const ubicacion = await geocodificacionService.buscarDireccionPorCoordenadas(
+      req.query.latitud,
+      req.query.longitud
+    );
+    if (!ubicacion) {
+      return res.status(404).json({
+        success: false,
+        error: 'El punto quedó marcado, pero no se encontró una dirección para esas coordenadas.'
+      });
+    }
+    res.json({ success: true, data: ubicacion });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+router.get('/clientes', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
     const { search, estado, limit } = req.query;
-    const list = clienteService.getAll({ search, estado, limit: limit ? Number(limit) : 100 });
+    const list = await clienteService.getAll({ search, estado, limit: limit ? Number(limit) : 100 });
     res.json({ success: true, data: list });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.get('/clientes/by-doc/:documento', requireAuth, (req, res) => {
+router.get('/clientes/by-doc/:documento', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const cliente = clienteService.findByDocumento(req.params.documento);
+    const cliente = await clienteService.findByDocumento(req.params.documento);
     res.json({ success: true, data: cliente });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.get('/clientes/:id', requireAuth, (req, res) => {
+router.get('/clientes/:id', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const cliente = clienteService.getById(req.params.id);
+    const cliente = await clienteService.getById(req.params.id);
     if (!cliente) {
       return res.status(404).json({ success: false, error: 'Cliente no encontrado.' });
     }
     res.json({ success: true, data: cliente });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.post('/clientes', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.post('/clientes', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const cliente = clienteService.save(req.body, getUsuarioActivo(req));
+    const cliente = await clienteService.save(req.body, getUsuarioActivo(req));
     res.json({ success: true, data: cliente, message: 'Cliente guardado exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.patch('/clientes/:id/estado', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.patch('/clientes/:id/estado', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const result = clienteService.setEstado(req.params.id, req.body.estado);
+    const result = await clienteService.setEstado(req.params.id, req.body.estado);
     res.json({ success: true, data: result, message: `Estado actualizado a ${req.body.estado}.` });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
@@ -347,37 +473,37 @@ router.patch('/clientes/:id/estado', requireRole('Administrador', 'Oficial'), (r
 // -------------------------------------------------------------
 // MÓDULO AUXILIAR: TIPOS DE PRÉSTAMO
 // -------------------------------------------------------------
-router.get('/tipos-prestamo', requireAuth, (req, res) => {
+router.get('/tipos-prestamo', requireAuth, async (req, res) => {
   try {
     const includeInactive = req.query.includeInactive === 'true';
-    const list = tipoPrestamoService.getAll({ includeInactive });
+    const list = await tipoPrestamoService.getAll({ includeInactive });
     res.json({ success: true, data: list });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.post('/tipos-prestamo', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.post('/tipos-prestamo', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const nuevo = tipoPrestamoService.create(req.body);
+    const nuevo = await tipoPrestamoService.create(req.body);
     res.json({ success: true, data: nuevo, message: 'Tipo de préstamo creado exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.put('/tipos-prestamo/:id', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.put('/tipos-prestamo/:id', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const actualizado = tipoPrestamoService.update(req.params.id, req.body);
+    const actualizado = await tipoPrestamoService.update(req.params.id, req.body);
     res.json({ success: true, data: actualizado, message: 'Tipo de préstamo actualizado.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.patch('/tipos-prestamo/:id/estado', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.patch('/tipos-prestamo/:id/estado', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const result = tipoPrestamoService.setEstado(req.params.id, req.body.estado);
+    const result = await tipoPrestamoService.setEstado(req.params.id, req.body.estado);
     res.json({ success: true, data: result });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
@@ -387,40 +513,40 @@ router.patch('/tipos-prestamo/:id/estado', requireRole('Administrador', 'Oficial
 // -------------------------------------------------------------
 // MÓDULO 2: APERTURA DE PRÉSTAMOS
 // -------------------------------------------------------------
-router.get('/prestamos', requireAuth, (req, res) => {
+router.get('/prestamos', requireAuth, async (req, res) => {
   try {
     const { search, estado, cliente_id, limit } = req.query;
-    const list = prestamoService.getAll({ search, estado, cliente_id, limit: limit ? Number(limit) : 100 });
+    const list = await prestamoService.getAll({ search, estado, cliente_id, limit: limit ? Number(limit) : 100 });
     res.json({ success: true, data: list });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.get('/prestamos/:id', requireAuth, (req, res) => {
+router.get('/prestamos/:id', requireAuth, async (req, res) => {
   try {
-    const prestamo = prestamoService.getById(req.params.id);
+    const prestamo = await prestamoService.getById(req.params.id);
     if (!prestamo) {
       return res.status(404).json({ success: false, error: 'Préstamo no encontrado.' });
     }
     res.json({ success: true, data: prestamo });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.post('/prestamos/calcular', requireAuth, (req, res) => {
+router.post('/prestamos/calcular', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const proyeccion = prestamoService.calcularSimulacion(req.body);
+    const proyeccion = await prestamoService.calcularSimulacion(req.body);
     res.json({ success: true, data: proyeccion });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.post('/prestamos', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.post('/prestamos', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const nuevo = prestamoService.crearPrestamo(req.body, getUsuarioActivo(req));
+    const nuevo = await prestamoService.crearPrestamo(req.body, getUsuarioActivo(req));
     res.json({ success: true, data: nuevo, message: 'Préstamo aperturado exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
@@ -430,41 +556,45 @@ router.post('/prestamos', requireRole('Administrador', 'Oficial'), (req, res) =>
 // -------------------------------------------------------------
 // MÓDULO 3: RECIBO DE INGRESOS
 // -------------------------------------------------------------
-router.get('/recibos', requireAuth, (req, res) => {
+router.get('/recibos', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
     const { search, prestamo_id, limit } = req.query;
-    const list = reciboService.getAll({ search, prestamo_id, limit: limit ? Number(limit) : 100 });
+    const list = await reciboService.getAll({ search, prestamo_id, limit: limit ? Number(limit) : 100 });
     res.json({ success: true, data: list });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.get('/recibos/:id', requireAuth, (req, res) => {
+router.get('/recibos/:id', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
-    const recibo = reciboService.getReciboById(req.params.id);
+    const recibo = await reciboService.getReciboById(req.params.id);
     if (!recibo) {
       return res.status(404).json({ success: false, error: 'Recibo no encontrado.' });
     }
     res.json({ success: true, data: recibo });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.post('/recibos', requireRole('Administrador', 'Cajero'), (req, res) => {
+router.post('/recibos', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
-    const recibo = reciboService.aplicarPago(req.body, getUsuarioActivo(req));
+    const idempotencyKey = req.get('Idempotency-Key') || req.body?.idempotency_key || null;
+    const recibo = await reciboService.aplicarPago(
+      { ...req.body, idempotency_key: idempotencyKey },
+      getUsuarioActivo(req)
+    );
     res.json({ success: true, data: recibo, message: 'Pago aplicado exitosamente.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-router.post('/recibos/:id/email', requireRole('Administrador', 'Cajero'), (req, res) => {
+router.post('/recibos/:id/email', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
-    const { correo_destino } = req.body;
-    const recibo = reciboService.getReciboById(req.params.id);
+    const { correo_destino, formato, pdf_nombre, pdf_base64 } = req.body;
+    const recibo = await reciboService.getReciboById(req.params.id);
     if (!recibo) {
       return res.status(404).json({ success: false, error: 'Recibo no encontrado.' });
     }
@@ -474,46 +604,68 @@ router.post('/recibos/:id/email', requireRole('Administrador', 'Cajero'), (req, 
       return res.status(400).json({ success: false, error: 'No se especificó un correo electrónico de destino.' });
     }
 
-    // Simulación de envío de correo exitoso
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(destino).trim())) {
+      return res.status(400).json({ success: false, error: 'El correo electrónico de destino no es válido.' });
+    }
+
+    if (!pdf_base64 || !pdf_nombre || !['A4', 'POS80'].includes(formato)) {
+      return res.status(400).json({ success: false, error: 'Debe adjuntar el comprobante PDF y especificar un formato válido.' });
+    }
+
+    const pdfBuffer = Buffer.from(pdf_base64, 'base64');
+    if (pdfBuffer.length === 0 || pdfBuffer.length > 8 * 1024 * 1024 || pdfBuffer.subarray(0, 5).toString() !== '%PDF-') {
+      return res.status(400).json({ success: false, error: 'El archivo PDF es inválido o supera el límite de 8 MB.' });
+    }
+
+    const resultado = await emailService.enviarRecibo({
+      destino,
+      recibo,
+      pdfBuffer,
+      pdfNombre: String(pdf_nombre).replace(/[^a-zA-Z0-9._-]/g, '_'),
+      formato
+    });
+
     res.json({ 
       success: true, 
       message: `Recibo #${recibo.numero} enviado exitosamente a ${destino}.`,
       data: {
         recibo_numero: recibo.numero,
         destinatario: destino,
-        fecha_envio: new Date().toISOString()
+        formato,
+        fecha_envio: new Date().toISOString(),
+        message_id: resultado.messageId
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.statusCode || 500).json({ success: false, error: error.message });
   }
 });
 
 // -------------------------------------------------------------
 // MÓDULO 4: RENOVACIÓN DE PRÉSTAMOS
 // -------------------------------------------------------------
-router.get('/renovaciones', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.get('/renovaciones', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
     const { search, limit } = req.query;
-    const list = renovacionService.getAll({ search, limit: limit ? Number(limit) : 50 });
+    const list = await renovacionService.getAll({ search, limit: limit ? Number(limit) : 50 });
     res.json({ success: true, data: list });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.get('/renovaciones/cliente/:clienteId/prestamos', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.get('/renovaciones/cliente/:clienteId/prestamos', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const list = renovacionService.getPrestamosParaRenovar(req.params.clienteId);
+    const list = await renovacionService.getPrestamosParaRenovar(req.params.clienteId);
     res.json({ success: true, data: list });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
 });
 
-router.post('/renovaciones', requireRole('Administrador', 'Oficial'), (req, res) => {
+router.post('/renovaciones', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
-    const resultado = renovacionService.procesarRenovacion(req.body, getUsuarioActivo(req));
+    const resultado = await renovacionService.procesarRenovacion(req.body, getUsuarioActivo(req));
     res.json({ 
       success: true, 
       data: resultado, 
@@ -527,13 +679,29 @@ router.post('/renovaciones', requireRole('Administrador', 'Oficial'), (req, res)
 // -------------------------------------------------------------
 // REINICIALIZAR / CARGAR SEMILLA
 // -------------------------------------------------------------
-router.post('/database/seed', requireRole('Administrador'), (req, res) => {
+router.post('/database/seed', requireRole('Administrador'), async (req, res) => {
   try {
-    initDatabase(true);
+    const resetEnabled = process.env.ALLOW_DATABASE_RESET === 'true' && !isProduction;
+    if (!resetEnabled) {
+      return res.status(404).json({ success: false, error: 'Operación no disponible.' });
+    }
+    if (req.body?.confirmacion !== 'REINICIAR BASE DE DATOS') {
+      return res.status(400).json({
+        success: false,
+        error: 'Debe confirmar explícitamente el reinicio de la base de datos.'
+      });
+    }
+    await initDatabase(true);
     res.json({ success: true, message: 'Base de datos reiniciada y poblada con datos semilla correctamente.' });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    return internalError(res, error);
   }
+});
+
+// Evita exponer detalles internos de Express o PostgreSQL en producción.
+router.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  return internalError(res, error);
 });
 
 export default router;

@@ -16,6 +16,7 @@ import {
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { TiposPrestamoModal } from '../components/TiposPrestamoModal';
+import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 
 export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) => {
   const [catalogos, setCatalogos] = useState({
@@ -211,7 +212,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center space-x-2">
             <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
@@ -334,6 +335,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
               <input
                 type="number"
+                onKeyDown={preventInvalidPositiveNumberKey}
                 min="1000"
                 step="500"
                 required
@@ -352,6 +354,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             <label className="block text-xs font-semibold text-slate-700 mb-1">Plazo (Cantidad de Cuotas) *</label>
             <input
               type="number"
+              onKeyDown={preventInvalidPositiveNumberKey}
               min="1"
               max="120"
               required
@@ -370,6 +373,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             <div className="relative">
               <input
                 type="number"
+                onKeyDown={preventInvalidPositiveNumberKey}
                 min="0"
                 step="0.1"
                 required
@@ -518,6 +522,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             <label className="block text-xs font-semibold text-slate-700 mb-1">Gasto de Cierre Legal (RD$)</label>
             <input
               type="number"
+              onKeyDown={preventInvalidPositiveNumberKey}
               min="0"
               value={formData.gasto_cierre}
               onChange={(e) => {
@@ -558,6 +563,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             </div>
             <input
               type="number"
+              onKeyDown={preventInvalidPositiveNumberKey}
               min="0"
               value={formData.seguro_monto}
               onChange={(e) => {
@@ -586,6 +592,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             </div>
             <input
               type="number"
+              onKeyDown={preventInvalidPositiveNumberKey}
               min="0"
               value={formData.valor_mora}
               onChange={(e) => {

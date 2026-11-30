@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +10,30 @@ import { initDatabase } from './db/database.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const app = express();
+export const app = express();
 const PORT = process.env.PORT || 3001;
 
 // Middlewares
+app.disable('x-powered-by');
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+      fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      frameAncestors: ["'none'"]
+    }
+  },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
+
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
@@ -32,14 +53,15 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Inicializar la base de datos relacional y datos de prueba
 try {
-  initDatabase();
+  await initDatabase();
 } catch (error) {
   console.error('[DB] Error inicializando base de datos:', error);
+  process.exit(1);
 }
 
 // Rutas de API
@@ -56,7 +78,9 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`[SGP] Servidor backend ejecutándose en: http://localhost:${PORT}`);
-  console.log(`[SGP] API disponible en: http://localhost:${PORT}/api`);
-});
+if (path.resolve(process.argv[1] || '') === __filename) {
+  app.listen(PORT, () => {
+    console.log(`[SGP] Servidor backend ejecutándose en: http://localhost:${PORT}`);
+    console.log(`[SGP] API disponible en: http://localhost:${PORT}/api`);
+  });
+}

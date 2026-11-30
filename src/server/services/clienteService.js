@@ -5,7 +5,7 @@ export const clienteService = {
   /**
    * Obtiene todos los clientes (con filtros opcionales de búsqueda y estado)
    */
-  getAll({ search = '', estado = '', limit = 100 } = {}) {
+  async getAll({ search = '', estado = '', limit = 100 } = {}) {
     let query = `
       SELECT c.*, 
              td.nombre as tipo_documento_nombre, 
@@ -38,14 +38,14 @@ export const clienteService = {
     query += ` ORDER BY c.id DESC LIMIT ?`;
     params.push(limit);
 
-    return db.prepare(query).all(...params);
+    return await db.prepare(query).all(...params);
   },
 
   /**
    * Obtiene un cliente por su ID con todas sus relaciones
    */
-  getById(id) {
-    const cliente = db.prepare(`
+  async getById(id) {
+    const cliente = await db.prepare(`
       SELECT c.*, 
              td.nombre as tipo_documento_nombre, 
              n.nombre as nacionalidad_nombre
@@ -58,7 +58,7 @@ export const clienteService = {
     if (!cliente) return null;
 
     // Calcular disponible crediticio
-    const deuda = db.prepare(`
+    const deuda = await db.prepare(`
       SELECT COALESCE(SUM(capital_pendiente), 0) as total_deuda
       FROM prestamos 
       WHERE cliente_id = ? AND estado = 'Activo'
@@ -68,14 +68,14 @@ export const clienteService = {
     cliente.credito_disponible = Math.max(0, cliente.limite_credito - cliente.credito_utilizado);
 
     // Relaciones
-    cliente.telefonos = db.prepare('SELECT * FROM clientes_telefonos WHERE cliente_id = ?').all(id);
-    cliente.familiares = db.prepare('SELECT * FROM clientes_familiares WHERE cliente_id = ?').all(id);
-    cliente.laborales = db.prepare('SELECT * FROM clientes_laborales WHERE cliente_id = ?').get(id) || null;
-    cliente.referencias = db.prepare('SELECT * FROM clientes_referencias WHERE cliente_id = ?').all(id);
+    cliente.telefonos = await db.prepare('SELECT * FROM clientes_telefonos WHERE cliente_id = ?').all(id);
+    cliente.familiares = await db.prepare('SELECT * FROM clientes_familiares WHERE cliente_id = ?').all(id);
+    cliente.laborales = await db.prepare('SELECT * FROM clientes_laborales WHERE cliente_id = ?').get(id) || null;
+    cliente.referencias = await db.prepare('SELECT * FROM clientes_referencias WHERE cliente_id = ?').all(id);
 
     // Garante actual si tiene
     if (cliente.id_garante) {
-      cliente.garante = this.getById(cliente.id_garante);
+      cliente.garante = await this.getById(cliente.id_garante);
     } else {
       cliente.garante = null;
     }
@@ -86,24 +86,52 @@ export const clienteService = {
   /**
    * Búsqueda por número de documento (para búsqueda en tiempo real e inversa)
    */
-  findByDocumento(numeroDocumento) {
+  async findByDocumento(numeroDocumento) {
     if (!numeroDocumento) return null;
     const cleanDoc = numeroDocumento.trim();
 
     // Búsqueda directa o por dígitos
-    const row = db.prepare(`
+    const row = await db.prepare(`
       SELECT id FROM clientes WHERE numero_documento = ? OR REPLACE(REPLACE(numero_documento, '-', ''), ' ', '') = ?
     `).get(cleanDoc, cleanDoc.replace(/\D/g, ''));
 
     if (!row) return null;
-    return this.getById(row.id);
+    return await this.getById(row.id);
   },
 
   /**
    * Guarda o actualiza un cliente con todas sus sub-entidades de manera atómica
    */
-  save(data, usuario = 'admin') {
-    return runInTransaction(() => {
+  async save(data, usuario = 'admin') {
+    return runInTransaction(async () => {
+      const tieneLatitud = data.latitud !== null && data.latitud !== undefined && data.latitud !== '';
+      const tieneLongitud = data.longitud !== null && data.longitud !== undefined && data.longitud !== '';
+      if (tieneLatitud !== tieneLongitud) {
+        throw new Error('La geolocalización debe incluir latitud y longitud.');
+      }
+
+      const latitud = tieneLatitud ? Number(data.latitud) : null;
+      const longitud = tieneLongitud ? Number(data.longitud) : null;
+      const precisionRecibida = data.precision_ubicacion;
+      const esEtiquetaVisual = typeof precisionRecibida === 'string'
+        && ['manual', 'direccion', 'calle', 'sector', 'guardada'].includes(precisionRecibida.toLocaleLowerCase('es'));
+      const precisionUbicacion = precisionRecibida !== null
+        && precisionRecibida !== undefined
+        && precisionRecibida !== ''
+        && !esEtiquetaVisual
+        ? Number(precisionRecibida)
+        : null;
+
+      if (tieneLatitud && (!Number.isFinite(latitud) || latitud < -90 || latitud > 90)) {
+        throw new Error('La latitud debe estar entre -90 y 90.');
+      }
+      if (tieneLongitud && (!Number.isFinite(longitud) || longitud < -180 || longitud > 180)) {
+        throw new Error('La longitud debe estar entre -180 y 180.');
+      }
+      if (precisionUbicacion !== null && (!Number.isFinite(precisionUbicacion) || precisionUbicacion < 0)) {
+        throw new Error('La precisión de la ubicación no es válida.');
+      }
+
       // 1. Validar documento
       const validDoc = validarDocumento(data.tipo_documento_id, data.numero_documento);
       if (!validDoc.valido) {
@@ -112,7 +140,7 @@ export const clienteService = {
       const numDoc = validDoc.formateado;
 
       // 2. Verificar unicidad de documento si es nuevo o si cambió
-      const existing = db.prepare('SELECT id FROM clientes WHERE numero_documento = ?').get(numDoc);
+      const existing = await db.prepare('SELECT id FROM clientes WHERE numero_documento = ?').get(numDoc);
       if (existing && (!data.id || existing.id !== Number(data.id))) {
         throw new Error(`Ya existe un cliente o garante registrado con el documento ${numDoc}.`);
       }
@@ -129,19 +157,19 @@ export const clienteService = {
           throw new Error('El garante no puede tener el mismo documento del cliente.');
         }
 
-        const existingGarante = db.prepare('SELECT id FROM clientes WHERE numero_documento = ?').get(gDoc.formateado);
+        const existingGarante = await db.prepare('SELECT id FROM clientes WHERE numero_documento = ?').get(gDoc.formateado);
         if (existingGarante) {
           garanteId = existingGarante.id;
         } else {
           // Crear al garante como registro de cliente/persona
-          const insertGarante = db.prepare(`
+          const insertGarante = await db.prepare(`
             INSERT INTO clientes (
               tipo_documento_id, numero_documento, nombres, apellidos, nacionalidad_id,
               fecha_nacimiento, estado_civil, correo, direccion, referencia_direccion,
               limite_credito, clasificacion, estado, usuario_creacion
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Activo', ?)
           `);
-          const resG = insertGarante.run(
+          const resG = await insertGarante.run(
             data.garante_datos.tipo_documento_id || 1,
             gDoc.formateado,
             data.garante_datos.nombres,
@@ -160,7 +188,7 @@ export const clienteService = {
 
           // Si el garante trajo teléfono
           if (data.garante_datos.telefono) {
-            db.prepare(`
+            await db.prepare(`
               INSERT INTO clientes_telefonos (cliente_id, tipo, numero, principal)
               VALUES (?, 'celular', ?, 1)
             `).run(garanteId, data.garante_datos.telefono);
@@ -176,15 +204,16 @@ export const clienteService = {
 
       if (!clienteId) {
         // INSERT
-        const insertStmt = db.prepare(`
+        const insertStmt = await db.prepare(`
           INSERT INTO clientes (
             tipo_documento_id, numero_documento, nombres, apellidos, nacionalidad_id,
             fecha_nacimiento, estado_civil, correo, direccion, referencia_direccion,
+            latitud, longitud, precision_ubicacion, fecha_ubicacion,
             limite_credito, clasificacion, id_garante, estado, usuario_creacion
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
-        const result = insertStmt.run(
+        const result = await insertStmt.run(
           data.tipo_documento_id,
           numDoc,
           data.nombres.trim(),
@@ -195,6 +224,10 @@ export const clienteService = {
           data.correo ? data.correo.trim() : null,
           data.direccion.trim(),
           data.referencia_direccion ? data.referencia_direccion.trim() : null,
+          latitud,
+          longitud,
+          precisionUbicacion,
+          tieneLatitud ? (data.fecha_ubicacion || new Date().toISOString()) : null,
           Number(data.limite_credito) || 0,
           data.clasificacion || 'Bueno',
           garanteId,
@@ -216,6 +249,10 @@ export const clienteService = {
             correo = ?,
             direccion = ?,
             referencia_direccion = ?,
+            latitud = ?,
+            longitud = ?,
+            precision_ubicacion = ?,
+            fecha_ubicacion = ?,
             limite_credito = ?,
             clasificacion = ?,
             id_garante = ?,
@@ -223,7 +260,7 @@ export const clienteService = {
           WHERE id = ?
         `);
 
-        updateStmt.run(
+        await updateStmt.run(
           data.tipo_documento_id,
           numDoc,
           data.nombres.trim(),
@@ -234,6 +271,10 @@ export const clienteService = {
           data.correo ? data.correo.trim() : null,
           data.direccion.trim(),
           data.referencia_direccion ? data.referencia_direccion.trim() : null,
+          latitud,
+          longitud,
+          precisionUbicacion,
+          tieneLatitud ? (data.fecha_ubicacion || new Date().toISOString()) : null,
           Number(data.limite_credito) || 0,
           data.clasificacion || 'Bueno',
           garanteId,
@@ -244,8 +285,8 @@ export const clienteService = {
 
       // Vincular en clientes_garantes si hay garante
       if (garanteId) {
-        db.prepare('DELETE FROM clientes_garantes WHERE cliente_id = ?').run(clienteId);
-        db.prepare(`
+        await db.prepare('DELETE FROM clientes_garantes WHERE cliente_id = ?').run(clienteId);
+        await db.prepare(`
           INSERT INTO clientes_garantes (cliente_id, garante_id)
           VALUES (?, ?)
         `).run(clienteId, garanteId);
@@ -253,27 +294,27 @@ export const clienteService = {
 
       // Guardar Teléfonos
       if (Array.isArray(data.telefonos)) {
-        db.prepare('DELETE FROM clientes_telefonos WHERE cliente_id = ?').run(clienteId);
-        const insertTel = db.prepare(`
+        await db.prepare('DELETE FROM clientes_telefonos WHERE cliente_id = ?').run(clienteId);
+        const insertTel = await db.prepare(`
           INSERT INTO clientes_telefonos (cliente_id, tipo, numero, principal)
           VALUES (?, ?, ?, ?)
         `);
-        data.telefonos.forEach((tel, idx) => {
+        for (const [idx, tel] of data.telefonos.entries()) {
           if (tel.numero && tel.numero.trim()) {
-            insertTel.run(
+            await insertTel.run(
               clienteId,
               tel.tipo || 'celular',
               tel.numero.trim(),
               tel.principal || (idx === 0 ? 1 : 0)
             );
           }
-        });
+        }
       }
 
       // Guardar Datos Laborales
       if (data.laborales && data.laborales.empresa) {
-        db.prepare('DELETE FROM clientes_laborales WHERE cliente_id = ?').run(clienteId);
-        db.prepare(`
+        await db.prepare('DELETE FROM clientes_laborales WHERE cliente_id = ?').run(clienteId);
+        await db.prepare(`
           INSERT INTO clientes_laborales (
             cliente_id, empresa, cargo_ocupacion, tiempo_laborando, sueldo, telefono_empresa, direccion_empresa
           ) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -290,28 +331,28 @@ export const clienteService = {
 
       // Guardar Referencias Personales (3 referencias)
       if (Array.isArray(data.referencias)) {
-        db.prepare('DELETE FROM clientes_referencias WHERE cliente_id = ?').run(clienteId);
-        const insertRef = db.prepare(`
+        await db.prepare('DELETE FROM clientes_referencias WHERE cliente_id = ?').run(clienteId);
+        const insertRef = await db.prepare(`
           INSERT INTO clientes_referencias (cliente_id, nombre, telefono)
           VALUES (?, ?, ?)
         `);
-        data.referencias.forEach(ref => {
+        for (const ref of data.referencias) {
           if (ref.nombre && ref.nombre.trim()) {
-            insertRef.run(clienteId, ref.nombre.trim(), ref.telefono ? ref.telefono.trim() : '');
+            await insertRef.run(clienteId, ref.nombre.trim(), ref.telefono ? ref.telefono.trim() : '');
           }
-        });
+        }
       }
 
       // Guardar Familiares
       if (Array.isArray(data.familiares)) {
-        db.prepare('DELETE FROM clientes_familiares WHERE cliente_id = ?').run(clienteId);
-        const insertFam = db.prepare(`
+        await db.prepare('DELETE FROM clientes_familiares WHERE cliente_id = ?').run(clienteId);
+        const insertFam = await db.prepare(`
           INSERT INTO clientes_familiares (cliente_id, tipo, nombre, parentesco, telefono, direccion)
           VALUES (?, ?, ?, ?, ?, ?)
         `);
-        data.familiares.forEach(fam => {
+        for (const fam of data.familiares) {
           if (fam.nombre && fam.nombre.trim()) {
-            insertFam.run(
+            await insertFam.run(
               clienteId,
               fam.tipo || 'cercano',
               fam.nombre.trim(),
@@ -320,21 +361,21 @@ export const clienteService = {
               fam.direccion ? fam.direccion.trim() : ''
             );
           }
-        });
+        }
       }
 
-      return this.getById(clienteId);
+      return await this.getById(clienteId);
     });
   },
 
   /**
    * Cambia el estado de un cliente (Inactivación lógica - Nunca se elimina)
    */
-  setEstado(id, estado) {
+  async setEstado(id, estado) {
     if (!['Activo', 'Inactivo'].includes(estado)) {
       throw new Error('Estado inválido.');
     }
-    db.prepare('UPDATE clientes SET estado = ? WHERE id = ?').run(estado, id);
+    await db.prepare('UPDATE clientes SET estado = ? WHERE id = ?').run(estado, id);
     return { success: true, id, estado };
   }
 };

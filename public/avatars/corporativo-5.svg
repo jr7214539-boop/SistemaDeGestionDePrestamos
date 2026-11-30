@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Avatar corporativo dorado">
+  <rect width="160" height="160" rx="32" fill="#f6efdc"/>
+  <circle cx="80" cy="61" r="29" fill="#7f4e36"/>
+  <path d="M48 59c1-27 13-42 34-42 23 0 34 17 32 42-10-5-20-14-28-25-8 11-21 20-38 25Z" fill="#171d20"/>
+  <path d="M25 160c5-42 25-63 55-63s50 21 55 63" fill="#9a742e"/>
+  <path d="m62 101 18 18 18-18 8 59H54Z" fill="#fffaf0"/>
+</svg>

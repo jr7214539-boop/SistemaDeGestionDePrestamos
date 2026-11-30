@@ -15,7 +15,7 @@ Diseñar y construir una aplicación web completa para la gestión de préstamos
 ---
 
 ## 2. Lineamientos Generales y Reglas de Calidad
-- **Tecnología:** Frontend en React 19 + Vite (`npm create vite@latest` con plantilla `react` y componentes `.jsx`). Estilos con Tailwind CSS (`@tailwindcss/vite`). Backend en Node.js (v20+) con Express en ESM (`"type": "module"`). Base de datos relacional SQLite (`node:sqlite`) con transacciones ACID, soporte para savepoints, claves foráneas activas (`PRAGMA foreign_keys = ON;`) y modo WAL.
+- **Tecnología:** Frontend en React 19 + Vite (`npm create vite@latest` con plantilla `react` y componentes `.jsx`). Estilos con Tailwind CSS (`@tailwindcss/vite`). Backend en Node.js (v20+) con Express en ESM (`"type": "module"`). Base de datos relacional PostgreSQL 18 mediante `pg`, con pool de conexiones, claves foráneas, transacciones ACID y soporte para savepoints anidados.
 - **Convención de «Modificar»:** En todos los módulos, modificar significa abrir un modal de consulta (`<ModalDeConsulta />`) dotado de buscador predictivo y lista, del cual se selecciona la entidad ya sea con **doble clic** sobre la fila o con **un clic sobre la fila y luego el botón Agregar/Seleccionar**. Los datos de la entidad se cargan en el formulario para editarlos.
 - **Integridad y Borrado Lógico:** Llaves primarias y foráneas, restricciones de unicidad y tipos de datos adecuados. **Los registros maestros (clientes, préstamos, tipos de préstamo) no se eliminan con DELETE físico; se inactivan o cambian de estado** (`Activo`, `Inactivo`, `Saldado`, `Renovado`).
 - **Transacciones Atómicas:** Toda operación que afecte varias tablas (guardar préstamo con sus cuotas, aplicar un recibo, procesar una renovación) debe ejecutarse de forma estrictamente atómica (`BEGIN / COMMIT / ROLLBACK`).
@@ -34,7 +34,7 @@ Diseñar y construir una aplicación web completa para la gestión de préstamos
 - **Procesos:** Crea y modifica clientes; no los elimina (cambio de estado Activo/Inactivo).
 - **Secciones del Formulario:**
   - *Datos Generales:* Tipo de documento (RNC, Pasaporte o Cédula), número de documento (único en el sistema con validación de máscara/formato), nombres, apellidos, nacionalidad, fecha de nacimiento, estado civil, correo electrónico.
-  - *Dirección:* Dirección donde vive y referencias/indicaciones de llegada.
+  - *Dirección:* Dirección donde vive, referencias/indicaciones de llegada y geolocalización residencial opcional (latitud, longitud, precisión y fecha de captura).
   - *Teléfonos:* Uno o varios números, tipo (celular, casa, trabajo) y uno marcado como principal.
   - *Datos Crediticios:* Límite de crédito y clasificación del cliente (Excelente, Bueno, Regular / A, B, C).
   - *Garante:* Mismos datos que el cliente (documento, nombres, dirección, teléfono, correo, etc.).

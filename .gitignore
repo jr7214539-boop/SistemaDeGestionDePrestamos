@@ -7,3 +7,8 @@ database/prestamos_test.sqlite*
 .DS_Store
 *.log
 .vscode/
+.env.local
+.env
+database/backups/
+tmp/
+

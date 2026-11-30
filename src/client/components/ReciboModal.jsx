@@ -1,7 +1,15 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { Printer, Share2, Mail, MessageSquare, Check, Copy } from 'lucide-react';
 import { api } from '../services/api';
+import NexoLogo from './NexoLogo';
+
+const INSTITUCION = {
+  nombre: import.meta.env.VITE_CREDITOR_NOMBRE || 'Nexo Crédito',
+  rnc: import.meta.env.VITE_CREDITOR_RNC || '',
+  domicilio: import.meta.env.VITE_CREDITOR_DOMICILIO || '',
+  telefono: import.meta.env.VITE_CREDITOR_TELEFONO || ''
+};
 
 export function ReciboModal({ isOpen, onClose, recibo, onNotify }) {
   const [formato, setFormato] = useState('POS80'); // 'POS80' o 'A4'
@@ -9,24 +17,82 @@ export function ReciboModal({ isOpen, onClose, recibo, onNotify }) {
   const [emailDestino, setEmailDestino] = useState('');
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const documentoRef = useRef(null);
 
   if (!recibo) return null;
 
-  const fechaFormateada = new Date(recibo.fecha || Date.now()).toLocaleString('es-DO', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  });
+  const fechaFormateada = recibo.fecha
+    ? new Date(recibo.fecha).toLocaleString('es-DO', {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      })
+    : 'Fecha no disponible';
 
   const formatMoneda = (val) => {
     return `RD$ ${Number(val || 0).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
+  const generarPdf = async () => {
+    if (!documentoRef.current) throw new Error('No se encontró el comprobante para generar el PDF.');
+    setIsGeneratingPdf(true);
+    document.body.classList.add('exporting-receipt-pdf');
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+      const canvas = await html2canvas(documentoRef.current, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        logging: false,
+        useCORS: true
+      });
+      const imagen = canvas.toDataURL('image/jpeg', 0.96);
+      let pdf;
+      if (formato === 'A4') {
+        pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        pdf.addImage(imagen, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      } else {
+        const anchoUtil = 72;
+        const altoImagen = (canvas.height * anchoUtil) / canvas.width;
+        const altoPagina = Math.max(80, altoImagen + 8);
+        pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [80, altoPagina], compress: true });
+        pdf.addImage(imagen, 'JPEG', 4, 4, anchoUtil, altoImagen, undefined, 'FAST');
+      }
+      const nombre = `Recibo-${recibo.numero}-${formato}.pdf`;
+      return new File([pdf.output('blob')], nombre, { type: 'application/pdf' });
+    } finally {
+      document.body.classList.remove('exporting-receipt-pdf');
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const descargarArchivo = (archivo) => {
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(archivo);
+    enlace.download = archivo.name;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  };
+
+  const archivoABase64 = (archivo) => new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => resolve(String(lector.result).split(',')[1]);
+    lector.onerror = () => reject(new Error('No se pudo preparar el PDF para enviarlo.'));
+    lector.readAsDataURL(archivo);
+  });
+
   const handlePrint = () => {
-    window.print();
+    const limpiar = () => document.body.classList.remove('printing-receipt');
+    document.body.classList.add('printing-receipt');
+    window.addEventListener('afterprint', limpiar, { once: true });
+    try { window.print(); } catch (error) { limpiar(); throw error; }
   };
 
   const generarTextoRecibo = () => {
-    return `*RECIBO DE INGRESO - SISTEMA DE GESTIÓN DE PRÉSTAMOS*
+    return `*RECIBO DE INGRESO - ${INSTITUCION.nombre.toUpperCase()}*
 📄 Recibo No: #${recibo.numero}
 📅 Fecha: ${fechaFormateada}
 👤 Cliente: ${recibo.cliente_nombre_completo} (Doc: ${recibo.cliente_documento})
@@ -49,7 +115,24 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
 ¡Gracias por su pago puntal!`;
   };
 
-  const handleWhatsApp = () => {
+  const handleWhatsApp = async () => {
+    try {
+      const archivo = await generarPdf();
+      const datosCompartidos = {
+        title: `Recibo #${recibo.numero}`,
+        text: `Comprobante de pago #${recibo.numero} de ${INSTITUCION.nombre}.`,
+        files: [archivo]
+      };
+      if (navigator.share && navigator.canShare?.({ files: [archivo] })) {
+        await navigator.share(datosCompartidos);
+        return;
+      }
+      descargarArchivo(archivo);
+      if (onNotify) onNotify('PDF descargado. Adjunte el archivo en la conversación de WhatsApp.', 'success');
+    } catch (error) {
+      if (error.name !== 'AbortError' && onNotify) onNotify(error.message, 'error');
+      return;
+    }
     const texto = encodeURIComponent(generarTextoRecibo());
     const tel = (recibo.cliente_telefono || '').replace(/\D/g, '');
     let url = `https://wa.me/?text=${texto}`;
@@ -62,20 +145,20 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
   };
 
   const handleShare = async () => {
-    const texto = generarTextoRecibo();
-    if (navigator.share) {
-      try {
+    try {
+      const archivo = await generarPdf();
+      if (navigator.share && navigator.canShare?.({ files: [archivo] })) {
         await navigator.share({
           title: `Recibo #${recibo.numero} - ${recibo.cliente_nombre_completo}`,
-          text: texto
+          text: `Comprobante oficial emitido por ${INSTITUCION.nombre}.`,
+          files: [archivo]
         });
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          copyToClipboard(texto);
-        }
+      } else {
+        descargarArchivo(archivo);
+        if (onNotify) onNotify('El navegador no permite compartir archivos directamente. El PDF fue descargado.', 'success');
       }
-    } else {
-      copyToClipboard(texto);
+    } catch (error) {
+      if (error.name !== 'AbortError' && onNotify) onNotify(error.message, 'error');
     }
   };
 
@@ -96,7 +179,14 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
     if (!emailDestino.trim()) return;
     setIsSendingEmail(true);
     try {
-      const res = await api.enviarReciboEmail(recibo.id, { correo_destino: emailDestino.trim() });
+      const archivo = await generarPdf();
+      const pdfBase64 = await archivoABase64(archivo);
+      const res = await api.enviarReciboEmail(recibo.id, {
+        correo_destino: emailDestino.trim(),
+        formato,
+        pdf_nombre: archivo.name,
+        pdf_base64: pdfBase64
+      });
       if (onNotify) onNotify(res.message, 'success');
       setShowEmailModal(false);
     } catch (err) {
@@ -108,10 +198,10 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={onClose} title={`Comprobante de Ingreso #${recibo.numero}`} maxWidth={formato === 'A4' ? 'max-w-4xl' : 'max-w-xl'}>
-        <div className="flex flex-col">
+      <Modal isOpen={isOpen} onClose={onClose} title={`Comprobante de Ingreso #${recibo.numero}`} maxWidth={formato === 'A4' ? 'max-w-5xl' : 'max-w-xl'} printable>
+        <div className="nc-receipt-modal flex flex-col">
           {/* Action Toolbar (Fijo en el tope del modal para fácil acceso) */}
-          <div className="sticky -top-4 -mt-2 pt-2 bg-white/95 backdrop-blur-md z-10 flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100 no-print">
+          <div className="nc-receipt-toolbar sticky -top-4 -mt-2 pt-2 bg-white/95 backdrop-blur-md z-10 flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100 no-print">
             {/* Format Switcher */}
             <div className="flex items-center rounded-xl bg-slate-100 p-1 text-xs font-semibold">
               <button
@@ -119,7 +209,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
                 onClick={() => setFormato('POS80')}
                 className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   formato === 'POS80'
-                    ? 'bg-white text-indigo-700 shadow-xs'
+                    ? 'bg-white text-emerald-800 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -130,7 +220,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
                 onClick={() => setFormato('A4')}
                 className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   formato === 'A4'
-                    ? 'bg-white text-indigo-700 shadow-xs'
+                    ? 'bg-white text-emerald-800 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -152,7 +242,8 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={handleWhatsApp}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer"
+                disabled={isGeneratingPdf}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer disabled:cursor-wait disabled:opacity-60"
                 title="Compartir por WhatsApp"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
@@ -161,7 +252,8 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={handleShare}
-                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer"
+                disabled={isGeneratingPdf}
+                className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer disabled:cursor-wait disabled:opacity-60"
                 title="Compartir / Copiar"
               >
                 {copiedText ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
@@ -180,15 +272,17 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
           </div>
 
           {/* Printable Area Container (Superficie completa sin recortes de altura) */}
-          <div className="w-full bg-slate-100/70 p-3 sm:p-6 rounded-2xl">
+          <div className="nc-receipt-preview w-full p-2 sm:p-4 rounded-2xl">
             {formato === 'POS80' ? (
               /* POS 80mm Format */
-              <div className="printable-document print-pos80 bg-white p-6 shadow-md border border-slate-200/90 rounded-2xl w-[330px] max-w-full mx-auto font-mono text-xs text-slate-800 leading-tight">
+              <div ref={documentoRef} className="nc-receipt-pos printable-document print-pos80 bg-white p-6 shadow-md border border-slate-200/90 rounded-2xl w-[80mm] max-w-full mx-auto font-mono text-xs text-slate-800 leading-tight">
                 <div className="text-center pb-3 border-b border-dashed border-slate-300">
-                  <h2 className="font-bold text-sm tracking-tight text-slate-900">SISTEMA DE GESTIÓN DE PRÉSTAMOS</h2>
-                  <p className="text-[10px] text-slate-500">RNC: 1-01-99999-1</p>
-                  <p className="text-[10px] text-slate-500">Av. 27 de Febrero, Sto Dgo</p>
-                  <p className="text-[10px] text-slate-500">Tel: (809) 555-0000</p>
+                  <NexoLogo size={38} className="mx-auto mb-1" />
+                  <h2 className="font-bold text-sm tracking-tight text-slate-900">{INSTITUCION.nombre.toUpperCase()}</h2>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-800">Gestión financiera y de cartera</p>
+                  {INSTITUCION.rnc && <p className="text-[10px] text-slate-500">RNC: {INSTITUCION.rnc}</p>}
+                  {INSTITUCION.domicilio && <p className="text-[10px] text-slate-500">{INSTITUCION.domicilio}</p>}
+                  {INSTITUCION.telefono && <p className="text-[10px] text-slate-500">Tel: {INSTITUCION.telefono}</p>}
                   <div className="mt-2 py-1 bg-slate-100 font-bold text-center text-xs">
                     COMPROBANTE DE PAGO
                   </div>
@@ -217,7 +311,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Tipo Pago:</span>
-                    <span className="uppercase font-semibold text-indigo-700">{recibo.tipo_pago}</span>
+                    <span className="uppercase font-semibold text-emerald-800">{recibo.tipo_pago}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Método:</span>
@@ -275,7 +369,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
                     <span>Balance Anterior:</span>
                     <span>{formatMoneda(recibo.balance_anterior)}</span>
                   </div>
-                  <div className="flex justify-between font-bold text-indigo-900">
+                  <div className="flex justify-between font-bold text-emerald-900">
                     <span>Balance Restante:</span>
                     <span>{formatMoneda(recibo.balance_posterior)}</span>
                   </div>
@@ -289,114 +383,45 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
                 </div>
               </div>
             ) : (
-              /* A4 Corporate Format */
-              <div className="printable-document print-a4 bg-white p-8 sm:p-10 shadow-md border border-slate-200/90 rounded-2xl w-full max-w-3xl mx-auto text-slate-800 font-sans text-sm">
-                {/* Header */}
-                <div className="flex justify-between items-start pb-6 border-b-2 border-indigo-600">
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-base">
-                        SGP
-                      </div>
-                      <h1 className="text-xl font-extrabold text-slate-900">SISTEMA DE GESTIÓN DE PRÉSTAMOS</h1>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1">Servicios Financieros y Soluciones de Crédito Personal</p>
-                    <p className="text-xs text-slate-500">RNC: 1-01-99999-1 | Santo Domingo, República Dominicana</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="inline-block px-3 py-1 bg-indigo-50 text-indigo-700 font-bold text-xs rounded-md uppercase tracking-wider mb-1">
-                      Recibo Oficial de Ingreso
-                    </span>
-                    <h2 className="text-lg font-bold text-slate-900">#{recibo.numero}</h2>
-                    <p className="text-xs text-slate-500">Fecha: {fechaFormateada}</p>
-                  </div>
-                </div>
+              /* A4 Formal Minimalista */
+              <div ref={documentoRef} className="nc-receipt-a4 nc-receipt-a4-minimal printable-document print-a4 w-full max-w-4xl mx-auto">
+                <header className="nc-a4-receipt-header">
+                  <div className="nc-a4-receipt-brand"><NexoLogo size={40} /><div><h1>{INSTITUCION.nombre}</h1><p>Gestión financiera y de cartera</p></div></div>
+                  <div className="nc-a4-receipt-reference"><span>RECIBO DE INGRESO</span><strong>#{recibo.numero}</strong><small>{fechaFormateada}</small></div>
+                </header>
+                {(INSTITUCION.rnc || INSTITUCION.domicilio || INSTITUCION.telefono) && <p className="nc-a4-institution-line">{[INSTITUCION.rnc && `RNC ${INSTITUCION.rnc}`, INSTITUCION.domicilio, INSTITUCION.telefono && `Tel. ${INSTITUCION.telefono}`].filter(Boolean).join(' · ')}</p>}
 
-                {/* Client and Loan Info Cards */}
-                <div className="grid grid-cols-2 gap-6 my-6">
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Datos del Cliente</h3>
-                    <p className="text-base font-bold text-slate-900">{recibo.cliente_nombre_completo}</p>
-                    <p className="text-xs text-slate-600 mt-0.5"><span className="font-medium text-slate-500">Documento:</span> {recibo.cliente_documento}</p>
-                    <p className="text-xs text-slate-600"><span className="font-medium text-slate-500">Teléfono:</span> {recibo.cliente_telefono || 'No registrado'}</p>
-                    <p className="text-xs text-slate-600"><span className="font-medium text-slate-500">Correo:</span> {recibo.cliente_correo || 'No registrado'}</p>
-                  </div>
+                <section className="nc-a4-receipt-meta">
+                  <div><h2>RECIBIDO DE</h2><strong>{recibo.cliente_nombre_completo}</strong><dl><div><dt>Documento</dt><dd>{recibo.cliente_documento}</dd></div><div><dt>Teléfono</dt><dd>{recibo.cliente_telefono || 'No registrado'}</dd></div><div><dt>Correo</dt><dd>{recibo.cliente_correo || 'No registrado'}</dd></div></dl></div>
+                  <div><h2>REFERENCIA DEL PAGO</h2><strong>Préstamo #{recibo.prestamo_numero}</strong><dl><div><dt>Tipo de pago</dt><dd>{String(recibo.tipo_pago || '').replaceAll('_', ' ')}</dd></div><div><dt>Método</dt><dd>{recibo.metodo_pago || 'Efectivo'}</dd></div><div><dt>Recibido por</dt><dd>{recibo.usuario_creacion || 'admin'}</dd></div></dl></div>
+                </section>
 
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Datos de la Transacción</h3>
-                    <p className="text-base font-bold text-indigo-700">Préstamo #{recibo.prestamo_numero}</p>
-                    <p className="text-xs text-slate-600 mt-0.5"><span className="font-medium text-slate-500">Tipo de Pago:</span> <span className="uppercase font-semibold">{recibo.tipo_pago}</span></p>
-                    <p className="text-xs text-slate-600"><span className="font-medium text-slate-500">Método de Pago:</span> {recibo.metodo_pago || 'Efectivo'}</p>
-                    <p className="text-xs text-slate-600"><span className="font-medium text-slate-500">Cajero:</span> {recibo.usuario_creacion || 'admin'}</p>
-                  </div>
-                </div>
+                <section className="nc-a4-payment-section">
+                  <h2>APLICACIÓN DEL PAGO</h2>
+                  <table><thead><tr><th>Concepto</th><th>Monto aplicado</th></tr></thead><tbody>
+                    <tr><td>Seguro de préstamo</td><td>{formatMoneda(recibo.total_seguro)}</td></tr>
+                    <tr><td>Mora y penalidades</td><td>{formatMoneda(recibo.total_mora)}</td></tr>
+                    <tr><td>Interés corriente</td><td>{formatMoneda(recibo.total_interes)}</td></tr>
+                    {recibo.total_gasto_cierre > 0 && <tr><td>Gasto de cierre financiado</td><td>{formatMoneda(recibo.total_gasto_cierre)}</td></tr>}
+                    <tr><td>Amortización a capital</td><td>{formatMoneda(recibo.total_capital)}</td></tr>
+                  </tbody><tfoot><tr><th>TOTAL RECIBIDO</th><td>{formatMoneda(recibo.monto_recibido)}</td></tr></tfoot></table>
+                </section>
 
-                {/* Payment Breakdown Table */}
-                <div className="my-6">
-                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Distribución del Pago Aplicado</h3>
-                  <table className="w-full text-left text-sm border-collapse border border-slate-200 rounded-lg overflow-hidden bg-white">
-                    <thead className="bg-slate-100 text-xs font-semibold text-slate-700 uppercase">
-                      <tr>
-                        <th className="py-2.5 px-3 border-b border-slate-200">Concepto</th>
-                        <th className="py-2.5 px-3 border-b border-slate-200 text-right">Monto Aplicado</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      <tr>
-                        <td className="py-2 px-3 text-slate-700">Seguro de Préstamo</td>
-                        <td className="py-2 px-3 text-right font-mono">{formatMoneda(recibo.total_seguro)}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-slate-700">Mora y Penalidades</td>
-                        <td className="py-2 px-3 text-right font-mono">{formatMoneda(recibo.total_mora)}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-slate-700">Interés Corriente</td>
-                        <td className="py-2 px-3 text-right font-mono">{formatMoneda(recibo.total_interes)}</td>
-                      </tr>
-                      {recibo.total_gasto_cierre > 0 && (
-                        <tr>
-                          <td className="py-2 px-3 text-slate-700">Gasto de Cierre Financiado</td>
-                          <td className="py-2 px-3 text-right font-mono">{formatMoneda(recibo.total_gasto_cierre)}</td>
-                        </tr>
-                      )}
-                      <tr>
-                        <td className="py-2 px-3 text-slate-700 font-semibold">Amortización a Capital</td>
-                        <td className="py-2 px-3 text-right font-mono font-semibold">{formatMoneda(recibo.total_capital)}</td>
-                      </tr>
-                      <tr className="bg-indigo-50/70 font-bold text-indigo-950">
-                        <td className="py-3 px-3">TOTAL MONTO RECIBIDO</td>
-                        <td className="py-3 px-3 text-right text-base font-mono text-indigo-700">{formatMoneda(recibo.monto_recibido)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Balances Summary */}
-                <div className="flex justify-between items-center p-4 bg-slate-900 text-white rounded-xl my-6">
-                  <div>
-                    <p className="text-xs text-slate-400">Balance Anterior de Capital</p>
-                    <p className="text-sm font-semibold">{formatMoneda(recibo.balance_anterior)}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-indigo-300">Nuevo Balance Pendiente</p>
-                    <p className="text-lg font-bold text-indigo-200">{formatMoneda(recibo.balance_posterior)}</p>
-                  </div>
-                </div>
+                <section className="nc-a4-receipt-balances"><div><span>Balance anterior</span><strong>{formatMoneda(recibo.balance_anterior)}</strong></div><div><span>Balance pendiente</span><strong>{formatMoneda(recibo.balance_posterior)}</strong></div></section>
 
                 {/* Signatures */}
-                <div className="grid grid-cols-2 gap-12 mt-14 pt-6 border-t border-slate-200 text-center text-xs text-slate-500">
+                <div className="nc-receipt-signatures nc-a4-receipt-signatures grid grid-cols-2 gap-12 text-center">
                   <div>
-                    <div className="border-b border-slate-400 w-48 mx-auto mb-1"></div>
-                    <p className="font-semibold text-slate-700">Firma del Cliente</p>
-                    <p className="text-[11px]">{recibo.cliente_nombre_completo}</p>
+                    <div></div><strong>Firma del cliente</strong><small>{recibo.cliente_nombre_completo}</small>
                   </div>
                   <div>
-                    <div className="border-b border-slate-400 w-48 mx-auto mb-1"></div>
-                    <p className="font-semibold text-slate-700">Cajero Autorizado</p>
-                    <p className="text-[11px]">{recibo.usuario_creacion || 'admin'}</p>
+                    <div></div><strong>Cajero autorizado</strong><small>{recibo.usuario_creacion || 'admin'}</small>
                   </div>
                 </div>
+
+                <footer className="nc-receipt-document-footer nc-a4-receipt-footer">
+                  <span>{INSTITUCION.nombre} · Recibo #{recibo.numero}</span>
+                </footer>
               </div>
             )}
           </div>

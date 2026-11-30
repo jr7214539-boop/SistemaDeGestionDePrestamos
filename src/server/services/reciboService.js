@@ -10,10 +10,12 @@ export const reciboService = {
   /**
    * Genera el siguiente número correlativo de recibo (ej. REC-2026-0001)
    */
-  generarSiguienteNumero() {
+  async generarSiguienteNumero() {
+    // Evita que dos cajas asignen el mismo número de recibo simultáneamente.
+    await db.prepare('SELECT pg_advisory_xact_lock(?)').get(91826002);
     const anio = new Date().getFullYear();
     const prefijo = `REC-${anio}-`;
-    const ultimo = db.prepare(`
+    const ultimo = await db.prepare(`
       SELECT numero FROM recibos_ingreso 
       WHERE numero LIKE ? 
       ORDER BY id DESC LIMIT 1
@@ -30,8 +32,8 @@ export const reciboService = {
   /**
    * Aplica un pago a un préstamo de forma atómica
    */
-  aplicarPago(params, usuario = 'admin') {
-    return runInTransaction(() => {
+  async aplicarPago(params, usuario = 'admin') {
+    return runInTransaction(async () => {
       const {
         prestamo_id,
         tipo_pago, // 'normal', 'abono_capital', 'solo_mora'
@@ -40,15 +42,34 @@ export const reciboService = {
         detalles_pago = '',
         formato_impreso = 'POS80',
         modalidad_abono = 'reducir_cuota', // 'reducir_cuota' o 'reducir_plazo'
-        fecha = null
+        fecha = null,
+        idempotency_key = null
       } = params;
+
+      const idempotencyKey = idempotency_key ? String(idempotency_key).trim() : null;
+      if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,100}$/.test(idempotencyKey)) {
+        throw new Error('La clave de idempotencia del pago no es válida.');
+      }
+      if (idempotencyKey) {
+        await db.prepare('SELECT pg_advisory_xact_lock(hashtext(?))').get(idempotencyKey);
+        const existingReceipt = await db.prepare('SELECT id FROM recibos_ingreso WHERE idempotency_key = ?')
+          .get(idempotencyKey);
+        if (existingReceipt) return this.getReciboById(existingReceipt.id);
+      }
 
       const monto = Number(monto_recibido);
       if (!monto || monto <= 0) {
         throw new Error('El monto a pagar debe ser mayor a 0.');
       }
 
-      const prestamo = prestamoService.getById(prestamo_id);
+      // Serializa cobros del mismo préstamo y evita aplicar dos pagos sobre el mismo balance.
+      await db.prepare('SELECT pg_advisory_xact_lock(?, ?)').get(91828, Number(prestamo_id));
+      const prestamoBloqueado = await db.prepare('SELECT id FROM prestamos WHERE id = ? FOR UPDATE').get(prestamo_id);
+      if (prestamoBloqueado) {
+        await db.prepare('SELECT id FROM prestamos_cuotas WHERE prestamo_id = ? ORDER BY id FOR UPDATE').all(prestamo_id);
+      }
+
+      const prestamo = await prestamoService.getById(prestamo_id);
       if (!prestamo) {
         throw new Error('Préstamo no encontrado.');
       }
@@ -58,7 +79,7 @@ export const reciboService = {
 
       const fechaOperacion = fecha ? new Date(fecha).toISOString() : new Date().toISOString();
       const hoyStr = fechaOperacion.split('T')[0];
-      const numeroRecibo = this.generarSiguienteNumero();
+      const numeroRecibo = await this.generarSiguienteNumero();
 
       let totalMoraAplicada = 0;
       let totalInteresAplicado = 0;
@@ -167,7 +188,7 @@ export const reciboService = {
             : (cuota.fecha_pago < hoyStr ? 'Vencida' : 'Parcial');
 
           // Actualizar cuota en BD
-          db.prepare(`
+          await db.prepare(`
             UPDATE prestamos_cuotas SET
               seguro_pagado = ?,
               mora_acumulada = ?,
@@ -200,7 +221,7 @@ export const reciboService = {
 
           // Regla Saldo Fijo: Si la cuota quedó Pagada y era la última generada pero no el fin del plazo
           if (prestamo.tipo_amortizacion_codigo === 'fijo' && nuevoEstado === 'Pagada' && cuota.numero_cuota < prestamo.plazo) {
-            this._generarSiguienteCuotaSaldoFijo(prestamo, cuota);
+            await this._generarSiguienteCuotaSaldoFijo(prestamo, cuota, usuario);
           }
         }
       }
@@ -223,7 +244,7 @@ export const reciboService = {
             totalMoraAplicada += pagoMora;
 
             const nuevaMoraPagada = cuota.mora_pagada + pagoMora;
-            db.prepare(`
+            await db.prepare(`
               UPDATE prestamos_cuotas SET
                 mora_acumulada = ?,
                 mora_pagada = ?
@@ -283,7 +304,7 @@ export const reciboService = {
         });
 
         // Recalcular cuotas futuras según modalidad
-        this._recalcularCuotasPorAbono(prestamo, cuotasFuturas, nuevoCapital, modalidad_abono);
+        await this._recalcularCuotasPorAbono(prestamo, cuotasFuturas, nuevoCapital, modalidad_abono);
       }
 
       // -----------------------------------------------------------
@@ -292,13 +313,13 @@ export const reciboService = {
       const nuevoCapitalPendiente = Math.max(0, Number((prestamo.capital_pendiente - totalCapitalAplicado).toFixed(2)));
       
       // Consultar balance total pendiente actualizado
-      const cuotasActualizadas = db.prepare('SELECT * FROM prestamos_cuotas WHERE prestamo_id = ?').all(prestamo.id);
+      const cuotasActualizadas = await db.prepare('SELECT * FROM prestamos_cuotas WHERE prestamo_id = ?').all(prestamo.id);
       const cuotasIncompletas = cuotasActualizadas.filter(c => c.estado !== 'Pagada');
       const nuevoEstadoPrestamo = (nuevoCapitalPendiente <= 0.01 && cuotasIncompletas.length === 0) 
         ? 'Saldado' 
         : 'Activo';
 
-      db.prepare(`
+      await db.prepare(`
         UPDATE prestamos SET
           capital_pendiente = ?,
           estado = ?
@@ -306,23 +327,23 @@ export const reciboService = {
       `).run(nuevoCapitalPendiente, nuevoEstadoPrestamo, prestamo.id);
 
       // Insertar Cabecera Recibo
-      const insertRecibo = db.prepare(`
+      const insertRecibo = await db.prepare(`
         INSERT INTO recibos_ingreso (
           numero, prestamo_id, fecha, tipo_pago, monto_recibido,
           total_mora, total_interes, total_seguro, total_gasto_cierre, total_capital,
           balance_anterior, balance_posterior, formato_impreso, metodo_pago, detalles_pago,
-          estado, usuario_creacion
+          estado, usuario_creacion, idempotency_key
         ) VALUES (
           ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
-          'Activo', ?
+          'Activo', ?, ?
         )
       `);
 
       const montoRealCobrado = Number((totalMoraAplicada + totalInteresAplicado + totalSeguroAplicado + totalGastoCierreAplicado + totalCapitalAplicado).toFixed(2));
 
-      const resRecibo = insertRecibo.run(
+      const resRecibo = await insertRecibo.run(
         numeroRecibo,
         prestamo.id,
         fechaOperacion,
@@ -338,7 +359,8 @@ export const reciboService = {
         formato_impreso,
         metodo_pago,
         detalles_pago,
-        usuario
+        usuario,
+        idempotencyKey
       );
 
       const reciboId = Number(resRecibo.lastInsertRowid);
@@ -347,19 +369,20 @@ export const reciboService = {
       const insertDetalle = db.prepare(`
         INSERT INTO recibos_ingreso_detalle (
           recibo_id, cuota_id, mora_aplicada, interes_aplicado,
-          seguro_aplicado, gasto_cierre_aplicado, capital_aplicado
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+          seguro_aplicado, gasto_cierre_aplicado, capital_aplicado, usuario_creacion
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       for (const d of detallesRecibo) {
-        insertDetalle.run(
+        await insertDetalle.run(
           reciboId,
           d.cuota_id,
           d.mora_aplicada,
           d.interes_aplicado,
           d.seguro_aplicado,
           d.gasto_cierre_aplicado,
-          d.capital_aplicado
+          d.capital_aplicado,
+          usuario
         );
       }
 
@@ -370,12 +393,12 @@ export const reciboService = {
   /**
    * Genera la siguiente cuota para saldo fijo
    */
-  _generarSiguienteCuotaSaldoFijo(prestamo, cuotaAnterior) {
+  async _generarSiguienteCuotaSaldoFijo(prestamo, cuotaAnterior, usuario = 'admin') {
     const siguienteNum = cuotaAnterior.numero_cuota + 1;
     if (siguienteNum > prestamo.plazo) return;
 
     // Verificar si ya existe
-    const yaExiste = db.prepare('SELECT id FROM prestamos_cuotas WHERE prestamo_id = ? AND numero_cuota = ?').get(prestamo.id, siguienteNum);
+    const yaExiste = await db.prepare('SELECT id FROM prestamos_cuotas WHERE prestamo_id = ? AND numero_cuota = ?').get(prestamo.id, siguienteNum);
     if (yaExiste) return;
 
     const dias = prestamo.tipo_plazo_dias;
@@ -395,11 +418,11 @@ export const reciboService = {
     const valorCuota = Number((capitalPorCuota + interes + seguro + gasto).toFixed(2));
     const balance = Math.max(0, Number((prestamo.capital_pendiente - capitalPorCuota).toFixed(2)));
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO prestamos_cuotas (
         prestamo_id, numero_cuota, fecha_pago, capital, interes,
-        seguro, gasto_cierre, mora_acumulada, valor_cuota, balance, estado
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'Pendiente')
+        seguro, gasto_cierre, mora_acumulada, valor_cuota, balance, estado, usuario_creacion
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'Pendiente', ?)
     `).run(
       prestamo.id,
       siguienteNum,
@@ -409,18 +432,19 @@ export const reciboService = {
       seguro,
       gasto,
       valorCuota,
-      balance
+      balance,
+      usuario
     );
   },
 
   /**
    * Recalcula las cuotas futuras tras un abono a capital
    */
-  _recalcularCuotasPorAbono(prestamo, cuotasFuturas, nuevoCapitalTotal, modalidad) {
+  async _recalcularCuotasPorAbono(prestamo, cuotasFuturas, nuevoCapitalTotal, modalidad) {
     if (nuevoCapitalTotal <= 0) {
       // Deuda saldada por completo
       for (const c of cuotasFuturas) {
-        db.prepare("UPDATE prestamos_cuotas SET capital = 0, interes = 0, valor_cuota = 0, balance = 0, estado = 'Pagada' WHERE id = ?").run(c.id);
+        await db.prepare("UPDATE prestamos_cuotas SET capital = 0, interes = 0, valor_cuota = 0, balance = 0, estado = 'Pagada' WHERE id = ?").run(c.id);
       }
       return;
     }
@@ -448,7 +472,7 @@ export const reciboService = {
           }
 
           const valorCuota = Number((capK + interesK + c.seguro + c.gasto_cierre).toFixed(2));
-          db.prepare(`
+          await db.prepare(`
             UPDATE prestamos_cuotas SET
               capital = ?,
               interes = ?,
@@ -474,7 +498,7 @@ export const reciboService = {
           }
 
           const valorCuota = Number((capK + interesK + c.seguro + c.gasto_cierre).toFixed(2));
-          db.prepare(`
+          await db.prepare(`
             UPDATE prestamos_cuotas SET
               capital = ?,
               interes = ?,
@@ -493,7 +517,7 @@ export const reciboService = {
         const c = cuotasFuturas[k];
         if (bal <= 0) {
           // Esta cuota ya no es necesaria
-          db.prepare("UPDATE prestamos_cuotas SET capital = 0, interes = 0, valor_cuota = 0, balance = 0, estado = 'Pagada' WHERE id = ?").run(c.id);
+          await db.prepare("UPDATE prestamos_cuotas SET capital = 0, interes = 0, valor_cuota = 0, balance = 0, estado = 'Pagada' WHERE id = ?").run(c.id);
           continue;
         }
 
@@ -508,7 +532,7 @@ export const reciboService = {
         }
 
         const valorCuota = Number((capK + interesK + c.seguro + c.gasto_cierre).toFixed(2));
-        db.prepare(`
+        await db.prepare(`
           UPDATE prestamos_cuotas SET
             capital = ?,
             interes = ?,
@@ -523,8 +547,8 @@ export const reciboService = {
   /**
    * Obtiene un recibo con toda la información requerida para visualización e impresión (POS/A4)
    */
-  getReciboById(id) {
-    const recibo = db.prepare(`
+  async getReciboById(id) {
+    const recibo = await db.prepare(`
       SELECT r.*,
              p.numero as prestamo_numero,
              p.monto as prestamo_monto,
@@ -542,7 +566,7 @@ export const reciboService = {
 
     if (!recibo) return null;
 
-    recibo.detalles = db.prepare(`
+    recibo.detalles = await db.prepare(`
       SELECT rd.*, pc.numero_cuota, pc.fecha_pago, pc.balance as cuota_balance
       FROM recibos_ingreso_detalle rd
       JOIN prestamos_cuotas pc ON rd.cuota_id = pc.id
@@ -555,7 +579,7 @@ export const reciboService = {
   /**
    * Lista recibos para auditoría y reportes
    */
-  getAll({ search = '', prestamo_id = null, limit = 100 } = {}) {
+  async getAll({ search = '', prestamo_id = null, limit = 100 } = {}) {
     let sql = `
       SELECT r.*,
              p.numero as prestamo_numero,
@@ -582,6 +606,6 @@ export const reciboService = {
     sql += ' ORDER BY r.id DESC LIMIT ?';
     params.push(limit);
 
-    return db.prepare(sql).all(...params);
+    return await db.prepare(sql).all(...params);
   }
 };

@@ -17,6 +17,8 @@ import {
   Clock
 } from 'lucide-react';
 import { api } from '../services/api';
+import { sanitizePersonName } from '../utils/inputValidation';
+import { AVATAR_PRESETS, normalizeProfilePhoto } from '../utils/profileAvatar';
 
 // =========================================================================
 // 1. MODAL CAMBIAR CONTRASEÑA
@@ -41,8 +43,8 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
       setError('Por favor ingrese su contraseña actual.');
       return;
     }
-    if (newPassword.length < 6) {
-      setError('La nueva contraseña debe tener al menos 6 caracteres.');
+    if (newPassword.length < 10 || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setError('Use al menos 10 caracteres, con mayúsculas, minúsculas y números.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -66,12 +68,12 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar contraseña">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
+    <div className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar contraseña">
+      <div className="nc-profile-modal-surface w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
+        <div className="nc-profile-modal-header flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-600 border border-amber-500/20">
+            <div className="nc-profile-modal-icon p-2.5 rounded-2xl bg-emerald-700/10 text-emerald-800 border border-emerald-700/20">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
@@ -89,7 +91,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="nc-profile-modal-content p-6 space-y-4">
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -108,7 +110,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="••••••••••••"
                 required
-                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-mono"
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 focus:border-emerald-700 transition-all font-mono"
               />
               <button
                 type="button"
@@ -132,7 +134,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
                 placeholder="Mínimo 6 caracteres"
                 required
                 minLength={6}
-                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-mono"
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 focus:border-emerald-700 transition-all font-mono"
               />
               <button
                 type="button"
@@ -155,7 +157,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repite la nueva contraseña"
                 required
-                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-mono"
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 focus:border-emerald-700 transition-all font-mono"
               />
               <button
                 type="button"
@@ -179,7 +181,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
             <button
               type="submit"
               disabled={isLoading}
-              className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="nc-profile-primary px-5 py-2.5 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
             >
               {isLoading ? 'Actualizando...' : 'Guardar Nueva Contraseña'}
             </button>
@@ -193,17 +195,8 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
 // =========================================================================
 // 2. MODAL CAMBIAR FOTO DE PERFIL
 // =========================================================================
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80'
-];
-
 export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, onNotify }) {
-  const [fotoPreview, setFotoPreview] = useState(currentUser?.foto || null);
+  const [fotoPreview, setFotoPreview] = useState(normalizeProfilePhoto(currentUser?.foto));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
@@ -256,12 +249,12 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
     : 'US';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar foto de perfil">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
+    <div className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar foto de perfil">
+      <div className="nc-profile-modal-surface w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
+        <div className="nc-profile-modal-header flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+            <div className="nc-profile-modal-icon p-2.5 rounded-2xl bg-emerald-700/10 text-emerald-800 border border-emerald-700/20">
               <Camera className="w-5 h-5" />
             </div>
             <div>
@@ -279,7 +272,7 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-5">
+        <div className="nc-profile-modal-content p-6 space-y-5">
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -294,17 +287,17 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
                 <img
                   src={fotoPreview}
                   alt="Vista previa"
-                  className="w-28 h-28 rounded-full object-cover shadow-xl border-4 border-white ring-4 ring-indigo-500/20"
+                  className="w-28 h-28 rounded-full object-cover shadow-xl border-4 border-white ring-4 ring-emerald-700/15"
                 />
               ) : (
-                <div className="w-28 h-28 rounded-full bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-500 text-white font-black text-2xl flex items-center justify-center shadow-xl border-4 border-white ring-4 ring-indigo-500/20">
+                <div className="w-28 h-28 rounded-full bg-[#1f5b4b] text-white font-black text-2xl flex items-center justify-center shadow-xl border-4 border-white ring-4 ring-emerald-700/15">
                   {initials}
                 </div>
               )}
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute bottom-1 right-1 p-2 rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 transition-all cursor-pointer ring-2 ring-white"
+                className="absolute bottom-1 right-1 p-2 rounded-full bg-[#1f5b4b] text-white shadow-lg hover:bg-[#17483c] transition-all cursor-pointer ring-2 ring-white"
                 title="Subir archivo desde el equipo"
               >
                 <Upload className="w-4 h-4" />
@@ -337,8 +330,8 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
                   onClick={() => setFotoPreview(preset)}
                   className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all cursor-pointer ${
                     fotoPreview === preset 
-                      ? 'border-indigo-600 ring-2 ring-indigo-500/30 scale-105' 
-                      : 'border-slate-200 hover:border-indigo-300 opacity-80 hover:opacity-100'
+                      ? 'border-emerald-700 ring-2 ring-emerald-700/20 scale-105'
+                      : 'border-slate-200 hover:border-emerald-600/40 opacity-80 hover:opacity-100'
                   }`}
                 >
                   <img src={preset} alt={`Avatar ${idx + 1}`} className="w-full h-full object-cover" />
@@ -375,7 +368,7 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
               type="button"
               onClick={handleSave}
               disabled={isLoading}
-              className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-md shadow-emerald-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="nc-profile-primary px-5 py-2.5 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
             >
               {isLoading ? 'Guardando...' : 'Aplicar Foto de Perfil'}
             </button>
@@ -423,12 +416,12 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
     : 'US';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Detalles del perfil">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
+    <div className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Detalles del perfil">
+      <div className="nc-profile-modal-surface w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
+        <div className="nc-profile-modal-header flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
+            <div className="nc-profile-modal-icon p-2.5 rounded-2xl bg-emerald-700/10 text-emerald-800 border border-emerald-700/20">
               <User className="w-5 h-5" />
             </div>
             <div>
@@ -446,7 +439,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="nc-profile-modal-content p-6 space-y-4">
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -455,22 +448,22 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
           )}
 
           {/* Resumen Card */}
-          <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/60 flex items-center space-x-3.5">
-            {currentUser?.foto ? (
+          <div className="nc-profile-summary p-4 rounded-2xl bg-slate-50/80 border border-slate-200/60 flex items-center space-x-3.5">
+            {normalizeProfilePhoto(currentUser?.foto) ? (
               <img
-                src={currentUser.foto}
+                src={normalizeProfilePhoto(currentUser.foto)}
                 alt={currentUser.nombre}
-                className="w-12 h-12 rounded-full object-cover shadow-xs border border-indigo-200"
+                className="w-12 h-12 rounded-full object-cover shadow-xs border border-emerald-200"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-extrabold text-sm flex items-center justify-center shadow-xs">
+              <div className="w-12 h-12 rounded-full bg-[#1f5b4b] text-white font-extrabold text-sm flex items-center justify-center shadow-xs">
                 {initials}
               </div>
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center space-x-2">
                 <span className="text-sm font-black text-slate-900 truncate">{currentUser?.nombre}</span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-100">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-100">
                   {currentUser?.rol}
                 </span>
               </div>
@@ -487,10 +480,11 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
               <input
                 type="text"
                 value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
+                onChange={(e) => setNombre(sanitizePersonName(e.target.value))}
+                autoComplete="name"
                 placeholder="ej. Juan Pérez"
                 required
-                className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-medium"
+                className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 focus:border-emerald-700 transition-all font-medium"
               />
             </div>
           </div>
@@ -506,7 +500,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
                 placeholder="ej. admin@nexocredito.com"
-                className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-medium"
+                className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 focus:border-emerald-700 transition-all font-medium"
               />
             </div>
           </div>
@@ -538,7 +532,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
             <button
               type="submit"
               disabled={isLoading}
-              className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-md shadow-indigo-600/20 transition-all cursor-pointer disabled:opacity-50"
+              className="nc-profile-primary px-5 py-2.5 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
             >
               {isLoading ? 'Guardando...' : 'Guardar Cambios'}
             </button>

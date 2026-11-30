@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Avatar corporativo gris">
+  <rect width="160" height="160" rx="32" fill="#e9edef"/>
+  <circle cx="80" cy="59" r="30" fill="#b87554"/>
+  <path d="M50 48c6-22 18-32 34-31 21 1 32 14 31 38-13-4-25-12-32-23-8 9-19 14-33 16Z" fill="#2e3134"/>
+  <path d="M27 160c4-42 24-64 53-64s49 22 53 64" fill="#4d5960"/>
+  <path d="m63 99 17 19 17-19 8 61H55Z" fill="#fafafa"/>
+  <path d="m76 117 8 0 5 43H71Z" fill="#253238"/>
+</svg>

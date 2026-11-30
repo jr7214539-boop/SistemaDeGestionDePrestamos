@@ -1,8 +1,29 @@
 import crypto from 'node:crypto';
 import { db } from '../db/database.js';
 
-// Mapa de tokens activos en memoria: token -> { user, expiresAt }
-const activeTokens = new Map();
+const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
+const VALID_ROLES = new Set(['Administrador', 'Oficial', 'Cajero']);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+const hashesMatch = (left, right) => {
+  const leftBuffer = Buffer.from(String(left || ''), 'hex');
+  const rightBuffer = Buffer.from(String(right || ''), 'hex');
+  return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
+};
+const validatePassword = (password) => {
+  if (typeof password !== 'string' || password.length < 10) {
+    throw new Error('La contraseña debe tener al menos 10 caracteres.');
+  }
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+    throw new Error('La contraseña debe incluir mayúsculas, minúsculas y números.');
+  }
+};
+const validateEmail = (email) => {
+  if (email && !EMAIL_PATTERN.test(email.trim())) {
+    throw new Error('El correo electrónico no es válido.');
+  }
+};
 
 export const authService = {
   /**
@@ -22,13 +43,13 @@ export const authService = {
   /**
    * Autentica a un usuario y genera un token de sesión
    */
-  login(usernameOrEmail, password) {
+  async login(usernameOrEmail, password) {
     if (!usernameOrEmail || !password) {
       throw new Error('Debe ingresar usuario y contraseña.');
     }
 
     const cleanUser = usernameOrEmail.trim().toLowerCase();
-    const user = db.prepare(`
+    const user = await db.prepare(`
       SELECT * FROM usuarios 
       WHERE (LOWER(usuario) = ? OR LOWER(correo) = ?) AND estado = 'Activo'
     `).get(cleanUser, cleanUser);
@@ -38,13 +59,13 @@ export const authService = {
     }
 
     const checkHash = this.hashPassword(password, user.salt);
-    if (checkHash !== user.password_hash) {
+    if (!hashesMatch(checkHash, user.password_hash)) {
       throw new Error('Credenciales incorrectas o usuario inactivo.');
     }
 
     // Actualizar último login
     const now = new Date().toISOString();
-    db.prepare('UPDATE usuarios SET ultimo_login = ? WHERE id = ?').run(now, user.id);
+    await db.prepare('UPDATE usuarios SET ultimo_login = ? WHERE id = ?').run(now, user.id);
 
     // Generar token de sesión
     const token = crypto.randomBytes(32).toString('hex');
@@ -58,10 +79,12 @@ export const authService = {
       loginAt: now
     };
 
-    activeTokens.set(token, {
-      user: tokenData,
-      expiresAt: Date.now() + (24 * 60 * 60 * 1000) // 24 horas
-    });
+    const expiresAt = Date.now() + SESSION_DURATION_MS;
+    await db.prepare('DELETE FROM sesiones_auth WHERE expira_en <= ?').run(Date.now());
+    await db.prepare(`
+      INSERT INTO sesiones_auth (token_hash, usuario_id, expira_en)
+      VALUES (?, ?, ?)
+    `).run(hashToken(token), user.id, expiresAt);
 
     return {
       token,
@@ -72,25 +95,41 @@ export const authService = {
   /**
    * Valida un token de sesión
    */
-  verifyToken(token) {
+  async verifyToken(token) {
     if (!token) return null;
-    const session = activeTokens.get(token);
+    const tokenHash = hashToken(token);
+    const session = await db.prepare(`
+      SELECT
+        s.expira_en,
+        u.id, u.nombre, u.usuario, u.correo, u.rol, u.foto, u.ultimo_login
+      FROM sesiones_auth s
+      INNER JOIN usuarios u ON u.id = s.usuario_id
+      WHERE s.token_hash = ? AND u.estado = 'Activo'
+    `).get(tokenHash);
     if (!session) return null;
 
-    if (Date.now() > session.expiresAt) {
-      activeTokens.delete(token);
+    if (Date.now() > session.expira_en) {
+      await db.prepare('DELETE FROM sesiones_auth WHERE token_hash = ?').run(tokenHash);
       return null;
     }
 
-    return session.user;
+    return {
+      id: session.id,
+      nombre: session.nombre,
+      usuario: session.usuario,
+      correo: session.correo,
+      rol: session.rol,
+      foto: session.foto || null,
+      loginAt: session.ultimo_login
+    };
   },
 
   /**
    * Cierra sesión invalidando el token
    */
-  logout(token) {
+  async logout(token) {
     if (token) {
-      activeTokens.delete(token);
+      await db.prepare('DELETE FROM sesiones_auth WHERE token_hash = ?').run(hashToken(token));
     }
     return true;
   },
@@ -98,33 +137,38 @@ export const authService = {
   /**
    * Listar todos los usuarios
    */
-  getAll() {
-    return db.prepare('SELECT id, nombre, usuario, correo, rol, estado, foto, ultimo_login, fecha_creacion FROM usuarios ORDER BY id ASC').all();
+  async getAll() {
+    return await db.prepare('SELECT id, nombre, usuario, correo, rol, estado, foto, ultimo_login, fecha_creacion FROM usuarios ORDER BY id ASC').all();
   },
 
   /**
    * Obtener un usuario por ID
    */
-  getById(id) {
-    return db.prepare('SELECT id, nombre, usuario, correo, rol, estado, foto, ultimo_login, fecha_creacion FROM usuarios WHERE id = ?').get(id);
+  async getById(id) {
+    return await db.prepare('SELECT id, nombre, usuario, correo, rol, estado, foto, ultimo_login, fecha_creacion FROM usuarios WHERE id = ?').get(id);
   },
 
   /**
    * Crear un nuevo usuario
    */
-  create({ nombre, usuario, correo, password, rol = 'Cajero' }) {
+  async create({ nombre, usuario, correo, password, rol = 'Cajero' }) {
     if (!nombre || !usuario || !password) {
       throw new Error('Nombre, usuario y contraseña son obligatorios.');
     }
+    validatePassword(password);
+    validateEmail(correo);
+    if (!VALID_ROLES.has(rol)) {
+      throw new Error('El rol indicado no es válido.');
+    }
 
     const cleanUser = usuario.trim().toLowerCase();
-    const existing = db.prepare('SELECT id FROM usuarios WHERE LOWER(usuario) = ?').get(cleanUser);
+    const existing = await db.prepare('SELECT id FROM usuarios WHERE LOWER(usuario) = ?').get(cleanUser);
     if (existing) {
       throw new Error(`El nombre de usuario "${usuario}" ya está en uso.`);
     }
 
     if (correo && correo.trim()) {
-      const existingEmail = db.prepare('SELECT id FROM usuarios WHERE LOWER(correo) = ?').get(correo.trim().toLowerCase());
+      const existingEmail = await db.prepare('SELECT id FROM usuarios WHERE LOWER(correo) = ?').get(correo.trim().toLowerCase());
       if (existingEmail) {
         throw new Error(`El correo "${correo}" ya está registrado.`);
       }
@@ -133,28 +177,36 @@ export const authService = {
     const salt = this.generateSalt();
     const hash = this.hashPassword(password, salt);
 
-    const stmt = db.prepare(`
+    const stmt = await db.prepare(`
       INSERT INTO usuarios (nombre, usuario, correo, password_hash, salt, rol, estado)
       VALUES (?, ?, ?, ?, ?, ?, 'Activo')
     `);
 
-    const res = stmt.run(nombre.trim(), cleanUser, correo ? correo.trim() : null, hash, salt, rol);
-    return this.getById(res.lastInsertRowid);
+    const res = await stmt.run(nombre.trim(), cleanUser, correo ? correo.trim() : null, hash, salt, rol);
+    return await this.getById(res.lastInsertRowid);
   },
 
   /**
    * Actualizar usuario
    */
-  update(id, { nombre, correo, password, rol, estado }) {
-    const user = this.getById(id);
+  async update(id, { nombre, correo, password, rol, estado }) {
+    const user = await this.getById(id);
     if (!user) {
       throw new Error('Usuario no encontrado.');
+    }
+    validateEmail(correo);
+    if (rol && !VALID_ROLES.has(rol)) {
+      throw new Error('El rol indicado no es válido.');
+    }
+    if (estado && !['Activo', 'Inactivo'].includes(estado)) {
+      throw new Error('Estado inválido.');
     }
 
     let updateSql = 'UPDATE usuarios SET nombre = COALESCE(?, nombre), correo = COALESCE(?, correo), rol = COALESCE(?, rol), estado = COALESCE(?, estado)';
     const params = [nombre ? nombre.trim() : null, correo ? correo.trim() : null, rol || null, estado || null];
 
     if (password && password.trim()) {
+      validatePassword(password.trim());
       const salt = this.generateSalt();
       const hash = this.hashPassword(password.trim(), salt);
       updateSql += ', password_hash = ?, salt = ?';
@@ -164,98 +216,102 @@ export const authService = {
     updateSql += ' WHERE id = ?';
     params.push(id);
 
-    db.prepare(updateSql).run(...params);
-    return this.getById(id);
+    await db.prepare(updateSql).run(...params);
+    if ((password && password.trim()) || estado === 'Inactivo') {
+      await db.prepare('DELETE FROM sesiones_auth WHERE usuario_id = ?').run(id);
+    }
+    return await this.getById(id);
   },
 
   /**
    * Inactivación lógica del usuario
    */
-  setEstado(id, estado) {
+  async setEstado(id, estado) {
     if (!['Activo', 'Inactivo'].includes(estado)) {
       throw new Error('Estado inválido.');
     }
-    db.prepare('UPDATE usuarios SET estado = ? WHERE id = ?').run(estado, id);
-    return this.getById(id);
+    await db.prepare('UPDATE usuarios SET estado = ? WHERE id = ?').run(estado, id);
+    if (estado === 'Inactivo') {
+      await db.prepare('DELETE FROM sesiones_auth WHERE usuario_id = ?').run(id);
+    }
+    return await this.getById(id);
   },
 
   /**
    * Cambiar contraseña del usuario autenticado
    */
-  cambiarPassword(userId, currentPassword, newPassword) {
+  async cambiarPassword(userId, currentPassword, newPassword, currentToken = null) {
     if (!currentPassword || !newPassword) {
       throw new Error('Debe proporcionar la contraseña actual y la nueva contraseña.');
     }
-    if (newPassword.length < 6) {
-      throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
-    }
+    validatePassword(newPassword);
 
-    const user = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(userId);
+    const user = await db.prepare('SELECT * FROM usuarios WHERE id = ?').get(userId);
     if (!user) {
       throw new Error('Usuario no encontrado.');
     }
 
     const checkHash = this.hashPassword(currentPassword, user.salt);
-    if (checkHash !== user.password_hash) {
+    if (!hashesMatch(checkHash, user.password_hash)) {
       throw new Error('La contraseña actual es incorrecta.');
     }
 
     const newSalt = this.generateSalt();
     const newHash = this.hashPassword(newPassword, newSalt);
 
-    db.prepare('UPDATE usuarios SET password_hash = ?, salt = ? WHERE id = ?').run(newHash, newSalt, userId);
+    await db.prepare('UPDATE usuarios SET password_hash = ?, salt = ? WHERE id = ?').run(newHash, newSalt, userId);
+    if (currentToken) {
+      await db.prepare('DELETE FROM sesiones_auth WHERE usuario_id = ? AND token_hash <> ?')
+        .run(userId, hashToken(currentToken));
+    } else {
+      await db.prepare('DELETE FROM sesiones_auth WHERE usuario_id = ?').run(userId);
+    }
     return true;
   },
 
   /**
    * Actualizar foto de perfil (Base64 o URL)
    */
-  actualizarFoto(userId, foto) {
-    db.prepare('UPDATE usuarios SET foto = ? WHERE id = ?').run(foto || null, userId);
-    const updated = this.getById(userId);
-
-    // Actualizar cache de sesiones activas en memoria
-    for (const [token, session] of activeTokens.entries()) {
-      if (session.user.id === userId) {
-        session.user.foto = updated.foto;
+  async actualizarFoto(userId, foto) {
+    if (foto) {
+      const value = String(foto);
+      const allowedRemote = /^https:\/\/images\.unsplash\.com\//i.test(value);
+      const dataMatch = value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
+      if (!allowedRemote && !dataMatch) {
+        throw new Error('La foto debe ser una imagen PNG, JPEG o WebP válida.');
+      }
+      if (dataMatch && Buffer.byteLength(dataMatch[2], 'base64') > 2 * 1024 * 1024) {
+        throw new Error('La imagen debe pesar 2 MB o menos.');
       }
     }
-
+    await db.prepare('UPDATE usuarios SET foto = ? WHERE id = ?').run(foto || null, userId);
+    const updated = await this.getById(userId);
     return updated;
   },
 
   /**
    * Actualizar datos personales de perfil
    */
-  actualizarPerfil(userId, { nombre, correo }) {
+  async actualizarPerfil(userId, { nombre, correo }) {
     if (!nombre || !nombre.trim()) {
       throw new Error('El nombre no puede estar vacío.');
     }
 
     if (correo && correo.trim()) {
       const cleanEmail = correo.trim().toLowerCase();
-      const existing = db.prepare('SELECT id FROM usuarios WHERE LOWER(correo) = ? AND id != ?').get(cleanEmail, userId);
+      const existing = await db.prepare('SELECT id FROM usuarios WHERE LOWER(correo) = ? AND id != ?').get(cleanEmail, userId);
       if (existing) {
         throw new Error(`El correo "${correo}" ya está registrado por otro usuario.`);
       }
     }
 
-    db.prepare('UPDATE usuarios SET nombre = ?, correo = ? WHERE id = ?').run(
+    await db.prepare('UPDATE usuarios SET nombre = ?, correo = ? WHERE id = ?').run(
       nombre.trim(),
       correo ? correo.trim().toLowerCase() : null,
       userId
     );
 
-    const updated = this.getById(userId);
-
-    // Actualizar cache de sesiones activas en memoria
-    for (const [token, session] of activeTokens.entries()) {
-      if (session.user.id === userId) {
-        session.user.nombre = updated.nombre;
-        session.user.correo = updated.correo;
-      }
-    }
-
+    const updated = await this.getById(userId);
     return updated;
   }
 };

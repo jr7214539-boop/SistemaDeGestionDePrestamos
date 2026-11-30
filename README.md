@@ -1,12 +1,12 @@
 # Sistema de Gestión de Préstamos Personales (SGP)
 **Asignatura:** Desarrollo Web  
-**Arquitectura:** Full-Stack Modular (Node.js + Express + React 19 + Tailwind CSS + SQLite ACID)
+**Arquitectura:** Full-Stack Modular (Node.js + Express + React 19 + Tailwind CSS + PostgreSQL ACID)
 
 ---
 
 ## 1. Visión General del Proyecto
 El **Sistema de Gestión de Préstamos Personales (SGP)** es una plataforma web integral, robusta y de alto rendimiento diseñada bajo estándares bancarios y fintech para la administración completa del ciclo de vida crediticio:
-1. **Módulo 1: Registro de Clientes y Garantes** (búsqueda automática, búsqueda inversa, validación de Cédula/RNC/Pasaporte, teléfonos dinámicos, laborales, familiares y 3 referencias obligatorias).
+1. **Módulo 1: Registro de Clientes y Garantes** (búsqueda automática, búsqueda inversa, validación de Cédula/RNC/Pasaporte, teléfonos dinámicos, geolocalización residencial opcional con consentimiento, laborales, familiares y 3 referencias obligatorias).
 2. **Módulo Auxiliar: Tipos de Préstamo** (mantenimiento y creación in-situ al momento de aperturar préstamos).
 3. **Módulo 2: Apertura de Préstamos** (cálculo de amortizaciones por Saldo Absoluto, Saldo Insoluto y Saldo Fijo, 9 tipos de plazo, exclusión de fines de semana en diario, financiamiento de gastos de cierre, seguro fijo/repartido y tabla virtual).
 4. **Módulo 3: Recibo de Ingresos (Cobranza)** (tres modalidades de pago: normal en cascada, abono a capital con recálculo de cuotas futuras o plazo, y gestión exclusiva de mora; impresión en formatos POS 80mm y A4, compartir por WhatsApp, Web Share API y correo).
@@ -16,7 +16,7 @@ El **Sistema de Gestión de Préstamos Personales (SGP)** es una plataforma web 
 
 ## 2. Tecnologías y Principios de Diseño
 - **Backend:** Node.js (v20+) con Express.js en módulos ECMAScript (ESM).
-- **Base de Datos:** SQLite Relacional con soporte nativo `node:sqlite`, claves foráneas activas (`PRAGMA foreign_keys = ON;`), modo `WAL` y **transacciones ACID con soporte para savepoints anidados**.
+- **Base de Datos:** PostgreSQL 18 mediante `pg`, pool de conexiones, claves foráneas y **transacciones ACID con savepoints anidados**.
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Lucide Icons.
 - **Convención de "Modificar":** En todos los módulos, modificar se realiza a través de un **Modal de Consulta** con buscador en tiempo real, selección por clic + botón o por doble clic sobre la fila.
 - **Integridad y Auditoría:** Los registros maestros nunca se eliminan físicamente (inactivación lógica mediante campo `estado`). Cada movimiento almacena `usuario_creacion` y `fecha_creacion`. Control estricto de variables sensibles sin exposición en consola.
@@ -27,15 +27,15 @@ El **Sistema de Gestión de Préstamos Personales (SGP)** es una plataforma web 
 ```
 SistemaDeGestionDePrestamos/
 ├── database/
-│   ├── schema.sql           # Script DDL completo de tablas, restricciones e índices
+│   ├── schema_postgresql.sql# Script DDL PostgreSQL de tablas, restricciones e índices
 │   ├── seed.sql             # Script DML con catálogos, 12 clientes y datos de prueba
 │   ├── seed.js              # Inicializador y generador de los 8 préstamos de prueba
-│   └── prestamos.sqlite     # Archivo de base de datos SQLite relacional
+│   └── prestamos.sqlite     # Respaldo histórico SQLite; ya no es la base operativa
 ├── src/
 │   ├── server/
 │   │   ├── index.js         # Servidor Express principal y servidor de archivos estáticos
 │   │   ├── db/
-│   │   │   └── database.js  # Conexión SQLite, inicialización y runner de transacciones
+│   │   │   └── database.js  # Pool PostgreSQL, inicialización y runner de transacciones
 │   │   ├── routes/
 │   │   │   └── api.js       # Endpoints RESTful para todos los módulos
 │   │   ├── services/
@@ -75,6 +75,7 @@ SistemaDeGestionDePrestamos/
 
 ### Requisitos Previos
 - Node.js versión 20 o superior instalada.
+- PostgreSQL 18 o compatible, con una cuenta autorizada para crear bases de datos.
 - Navegador moderno (Chrome, Edge, Firefox).
 
 ### Pasos de Ejecución
@@ -83,23 +84,34 @@ SistemaDeGestionDePrestamos/
    npm install
    ```
 
-2. **Poblar la Base de Datos con los Datos de Prueba (12 clientes y 8 préstamos en distintos estados):**
+2. **Configurar PostgreSQL en `.env.local` (este archivo no se versiona):**
+   ```env
+   PGHOST=localhost
+   PGPORT=5432
+   PGUSER=postgres
+   PGPASSWORD=su_contraseña_local
+   PGDATABASE=sistema_gestion_prestamos
+   PGSSLMODE=disable
+   ```
+
+3. **Crear la base PostgreSQL y cargar los datos de prueba:**
    ```powershell
+   npm run db:setup
    npm run seed
    ```
 
-3. **Compilar el Frontend (Producción):**
+4. **Compilar el Frontend (Producción):**
    ```powershell
    npm run build
    ```
 
-4. **Iniciar la Aplicación:**
+5. **Iniciar la Aplicación:**
    ```powershell
    npm start
    ```
    *La aplicación estará accesible en: [http://localhost:3001](http://localhost:3001)*
 
-5. **Modo Desarrollo (Opcional):**
+6. **Modo Desarrollo (Opcional):**
    - En una terminal: `npm run dev:server` (Backend con recarga automática en puerto 3001).
    - En otra terminal: `npm run dev:client` (Vite dev server en puerto 5173).
 
@@ -202,7 +214,31 @@ El comando `npm run seed` inicializa la base de datos con:
 ---
 
 ## 7. Consejos para la Defensa y Presentación del Proyecto
+
 1. **Demostración de Transacciones Atómicas:** Explicar cómo el método `runInTransaction` en `src/server/db/database.js` garantiza que si ocurre cualquier error durante la apertura, cobro o renovación, no queden datos huérfanos gracias al `ROLLBACK`.
 2. **Explicación del Motor de Amortizaciones:** Mostrar `src/server/utils/calculations.js` y explicar la conversión de tasa mensual $i = \text{tasa} \times (\text{días} / 30)$ y las tres fórmulas de amortización.
 3. **Búsqueda Cruzada de Garantes:** Demostrar cómo ingresar una cédula existente como garante inhabilita la edición redundante y cómo la búsqueda inversa precarga los datos del cliente si antes fue fiador.
 4. **Comprobantes Imprimibles:** Abrir el modal de recibo en el Módulo 3, alternar entre el formato POS 80mm térmico y la hoja membretada formal A4, y mostrar la opción de WhatsApp.
+
+## 8. Verificación de calidad y seguridad
+
+Antes de entregar o desplegar el sistema, ejecute:
+
+```bash
+npm run check
+```
+
+Este comando realiza el análisis estático, ejecuta la suite funcional completa y genera el build de producción. Las migraciones SQL versionadas se aplican automáticamente al iniciar el servidor y quedan registradas en `schema_migrations`.
+
+Medidas activas de endurecimiento:
+
+- cabeceras HTTP seguras con Helmet y política CSP;
+- límite de intentos en el inicio de sesión;
+- control de acceso por rol en las rutas operativas;
+- sesiones invalidadas al cambiar credenciales o desactivar usuarios;
+- idempotencia en recibos mediante `Idempotency-Key`;
+- bloqueos transaccionales para préstamos, cobros y renovaciones concurrentes;
+- restricciones financieras y campos de auditoría en PostgreSQL;
+- reinicio de datos deshabilitado de forma predeterminada.
+
+Para habilitar excepcionalmente el reinicio desde la API en un entorno local, use `ALLOW_DATABASE_RESET=true`. Esta opción nunca funciona con `NODE_ENV=production` y requiere la confirmación exacta `REINICIAR BASE DE DATOS` en el cuerpo de la solicitud.

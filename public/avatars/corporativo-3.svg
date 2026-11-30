@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Avatar corporativo vino">
+  <rect width="160" height="160" rx="32" fill="#f3e8ea"/>
+  <circle cx="80" cy="60" r="29" fill="#d39a78"/>
+  <path d="M48 64c-1-29 11-46 33-46 24 0 36 17 32 46-7-18-18-28-33-29-12 1-23 11-32 29Z" fill="#432a2b"/>
+  <path d="M25 160c5-42 25-63 55-63s50 21 55 63" fill="#7e4050"/>
+  <path d="m62 101 18 18 18-18 8 59H54Z" fill="#fff9f8"/>
+</svg>

@@ -20,15 +20,14 @@ export function calcularSiguienteFecha(fechaBaseStr, codigoPlazo, diasPeriodo, i
   const fecha = new Date(fechaBaseStr + 'T12:00:00'); // Mediodía para evitar desfaces de zona horaria
 
   if (codigoPlazo === 'diario') {
-    do {
+    let fechaValida = false;
+    while (!fechaValida) {
       fecha.setDate(fecha.getDate() + 1);
       const diaSemana = fecha.getDay(); // 0: Domingo, 6: Sábado
       const esSabadoExcluido = diaSemana === 6 && !incluyeSabado;
       const esDomingoExcluido = diaSemana === 0 && !incluyeDomingo;
-      if (!esSabadoExcluido && !esDomingoExcluido) {
-        break;
-      }
-    } while (true);
+      fechaValida = !esSabadoExcluido && !esDomingoExcluido;
+    }
   } else if (codigoPlazo === 'mensual') {
     // Incremento de mes manteniendo día aproximado
     const diaOriginal = fecha.getDate();
@@ -132,13 +131,10 @@ export function generarTablaAmortizacion({
     }
   } else if (codigoAmortizacion === 'insoluto') {
     // Saldo insoluto (Francés): Cuota constante = M * i / (1 - (1+i)^-n)
-    let cuotaFijaPura = 0;
-    if (i === 0) {
-      cuotaFijaPura = M / n;
-    } else {
-      cuotaFijaPura = (M * i) / (1 - Math.pow(1 + i, -n));
-    }
-    cuotaFijaPura = Number(cuotaFijaPura.toFixed(2));
+    const cuotaFijaCalculada = i === 0
+      ? M / n
+      : (M * i) / (1 - Math.pow(1 + i, -n));
+    const cuotaFijaPura = Number(cuotaFijaCalculada.toFixed(2));
 
     for (let k = 1; k <= n; k++) {
       const interesK = Number((balancePendiente * i).toFixed(2));

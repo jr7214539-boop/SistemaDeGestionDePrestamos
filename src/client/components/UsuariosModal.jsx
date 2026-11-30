@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from './Modal';
 import { Users, Plus, ShieldCheck, Check, Edit2, RotateCcw } from 'lucide-react';
 import { api } from '../services/api';
+import { sanitizePersonName, sanitizeUsername } from '../utils/inputValidation';
 
 export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
   const [usuarios, setUsuarios] = useState([]);
@@ -92,7 +93,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
     <Modal isOpen={isOpen} onClose={onClose} title="Gestión de Usuarios y Permisos (RBAC)" maxWidth="max-w-3xl">
       <div className="space-y-6">
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+        <form onSubmit={handleSubmit} className="nc-user-form p-4 rounded-xl bg-[#f5f3ed] border border-[#dfe2dc] space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
               {editingId ? 'Editar Usuario' : 'Nuevo Usuario del Sistema'}
@@ -115,9 +116,10 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
               <input
                 type="text"
                 value={formData.nombre}
-                onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, nombre: sanitizePersonName(e.target.value) })}
+                autoComplete="name"
                 placeholder="ej. Juan Pérez"
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
                 required
               />
             </div>
@@ -127,10 +129,12 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
               <input
                 type="text"
                 value={formData.usuario}
-                onChange={(e) => setFormData({ ...formData, usuario: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, usuario: sanitizeUsername(e.target.value) })}
+                autoCapitalize="none"
+                spellCheck="false"
                 placeholder="ej. jperez"
                 disabled={Boolean(editingId)}
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white disabled:bg-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white disabled:bg-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-700"
                 required
               />
             </div>
@@ -142,7 +146,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                 value={formData.correo}
                 onChange={(e) => setFormData({ ...formData, correo: e.target.value })}
                 placeholder="jperez@empresa.com"
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
               />
             </div>
 
@@ -155,7 +159,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 placeholder="••••••••"
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
                 {...(!editingId && { required: true })}
               />
             </div>
@@ -165,7 +169,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
               <select
                 value={formData.rol}
                 onChange={(e) => setFormData({ ...formData, rol: e.target.value })}
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
               >
                 <option value="Administrador">Administrador (Acceso Total)</option>
                 <option value="Oficial">Oficial de Crédito (Apertura y Clientes)</option>
@@ -177,7 +181,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
           <div className="flex justify-end pt-2">
             <button
               type="submit"
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
             >
               {editingId ? 'Guardar Cambios' : 'Registrar Usuario'}
             </button>
@@ -207,8 +211,8 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                     <td className="py-2 px-3 text-slate-700">{u.nombre}</td>
                     <td className="py-2 px-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        u.rol === 'Administrador' ? 'bg-indigo-50 text-indigo-700' :
-                        u.rol === 'Oficial' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'
+                        u.rol === 'Administrador' ? 'bg-emerald-50 text-emerald-800' :
+                        u.rol === 'Oficial' ? 'bg-amber-50 text-amber-700' : 'bg-teal-50 text-teal-700'
                       }`}>
                         {u.rol}
                       </span>
@@ -229,7 +233,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                       <button
                         type="button"
                         onClick={() => handleEdit(u)}
-                        className="p-1 rounded-md text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all cursor-pointer"
+                        className="p-1 rounded-md text-slate-400 hover:text-emerald-800 hover:bg-emerald-50 transition-all cursor-pointer"
                         title="Editar"
                       >
                         <Edit2 className="w-3.5 h-3.5" />

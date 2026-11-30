@@ -15,6 +15,7 @@ import {
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { ReciboModal } from '../components/ReciboModal';
+import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 
 export const RenovacionView = ({ onNotify, onNavigate }) => {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
@@ -253,7 +254,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
     { 
       header: 'Préstamos Activos', 
       render: (c) => (
-        <span className="font-bold text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
+        <span className="font-bold text-xs text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">
           {c.prestamos_activos || 0} activos
         </span>
       )
@@ -271,10 +272,10 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-2 bg-purple-50 text-purple-600 rounded-xl">
+            <div className="p-2 bg-emerald-50 text-emerald-800 rounded-xl">
               <RefreshCcw className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Renovación de Préstamos</h2>
@@ -291,7 +292,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
             disabled={isCalculating || listaSeleccionada.length === 0}
             className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all disabled:opacity-50"
           >
-            <RefreshCcw className={`w-3.5 h-3.5 text-purple-400 ${isCalculating ? 'animate-spin' : ''}`} />
+            <RefreshCcw className={`w-3.5 h-3.5 text-emerald-100 ${isCalculating ? 'animate-spin' : ''}`} />
             <span>{isCalculating ? 'Calculando...' : 'Calcular Simulación'}</span>
           </button>
 
@@ -301,7 +302,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
             disabled={isProcessing || !proyeccion || listaSeleccionada.length === 0}
             className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${
               proyeccion && listaSeleccionada.length > 0
-                ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-purple-600/20'
+                ? 'bg-emerald-800 hover:bg-emerald-900 text-white shadow-emerald-900/15'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             }`}
           >
@@ -318,7 +319,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
             <button
               type="button"
               onClick={handleOpenClientModal}
-              className="px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold flex items-center space-x-2 transition-colors border border-purple-200"
+              className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center space-x-2 transition-colors border border-emerald-200"
             >
               <Search className="w-4 h-4" />
               <span>{clienteSeleccionado ? 'Cambiar Cliente' : 'Seleccionar Cliente Obligatorio'}</span>
@@ -361,7 +362,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                 Elija la base de saldo a cancelar por cada préstamo.
               </p>
             </div>
-            <span className="text-xs font-bold text-purple-700 bg-purple-50 px-3 py-1 rounded-full">
+            <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full">
               {listaSeleccionada.length} de 3 seleccionados
             </span>
           </div>
@@ -381,7 +382,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                     key={p.id}
                     className={`p-4 rounded-xl border transition-all ${
                       isSelected
-                        ? 'border-purple-600 bg-purple-50/40 ring-1 ring-purple-500/20'
+                        ? 'border-emerald-700 bg-emerald-50/50 ring-1 ring-emerald-600/15'
                         : 'border-slate-200 hover:bg-slate-50/60'
                     }`}
                   >
@@ -392,7 +393,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleToggleLoanSelection(p.id)}
-                          className="mt-1 rounded text-purple-600 focus:ring-purple-500 w-4 h-4 cursor-pointer"
+                          className="mt-1 rounded text-emerald-800 focus:ring-emerald-600 w-4 h-4 cursor-pointer"
                         />
                         <div>
                           <div className="flex items-center space-x-2">
@@ -411,7 +412,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                           {/* Base 1: Solo Capital */}
                           <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${
                             baseActual === 'capital_pendiente'
-                              ? 'border-purple-600 bg-white font-bold text-purple-900 shadow-xs'
+                              ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
                               : 'border-slate-200 bg-white/50 text-slate-600'
                           }`}>
                             <input
@@ -429,7 +430,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                           {/* Base 2: Balance a la Fecha */}
                           <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${
                             baseActual === 'balance_fecha'
-                              ? 'border-purple-600 bg-white font-bold text-purple-900 shadow-xs'
+                              ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
                               : 'border-slate-200 bg-white/50 text-slate-600'
                           }`}>
                             <input
@@ -447,7 +448,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                           {/* Base 3: Balance General */}
                           <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${
                             baseActual === 'balance_general'
-                              ? 'border-purple-600 bg-white font-bold text-purple-900 shadow-xs'
+                              ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
                               : 'border-slate-200 bg-white/50 text-slate-600'
                           }`}>
                             <input
@@ -477,15 +478,15 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
 
           {/* Cancellation Summary Ribbon */}
           {listaSeleccionada.length > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between p-4 bg-purple-900 text-white rounded-xl text-xs gap-3">
+            <div className="flex flex-col sm:flex-row items-center justify-between p-4 bg-emerald-950 text-white rounded-xl text-xs gap-3">
               <div>
-                <span className="text-purple-200 block text-[10px] uppercase font-bold">Total Saldo a Cancelar de Préstamos Anteriores</span>
+                <span className="text-emerald-100 block text-[10px] uppercase font-bold">Total Saldo a Cancelar de Préstamos Anteriores</span>
                 <span className="font-mono font-extrabold text-base text-white">{formatMoneda(totalCancelacion)}</span>
               </div>
               {totalCondonacion > 0 && (
                 <div>
-                  <span className="text-purple-300 block text-[10px] uppercase font-bold">Intereses Futuros Condonados / Descuento</span>
-                  <span className="font-mono font-bold text-purple-200">{formatMoneda(totalCondonacion)}</span>
+                  <span className="text-emerald-200 block text-[10px] uppercase font-bold">Intereses Futuros Condonados / Descuento</span>
+                  <span className="font-mono font-bold text-emerald-100">{formatMoneda(totalCondonacion)}</span>
                 </div>
               )}
             </div>
@@ -505,6 +506,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Monto Nuevo Préstamo (RD$) *</label>
               <input
                 type="number"
+                onKeyDown={preventInvalidPositiveNumberKey}
                 min={totalCancelacion}
                 step="500"
                 required
@@ -513,7 +515,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                   setNewLoanData({ ...newLoanData, monto: Number(e.target.value) });
                   setProyeccion(null);
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-purple-700 bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-emerald-800 bg-white"
               />
               <span className="text-[10px] text-slate-400 mt-1 block">Mínimo: {formatMoneda(totalCancelacion)}</span>
             </div>
@@ -522,6 +524,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Plazo (Cuotas) *</label>
               <input
                 type="number"
+                onKeyDown={preventInvalidPositiveNumberKey}
                 min="1"
                 required
                 value={newLoanData.plazo}
@@ -537,6 +540,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Tasa Interés (% Mensual) *</label>
               <input
                 type="number"
+                onKeyDown={preventInvalidPositiveNumberKey}
                 step="0.1"
                 required
                 value={newLoanData.tasa}
@@ -600,6 +604,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Gasto de Cierre Legal</label>
               <input
                 type="number"
+                onKeyDown={preventInvalidPositiveNumberKey}
                 min="0"
                 value={newLoanData.gasto_cierre}
                 onChange={(e) => {
@@ -614,6 +619,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Seguro de Préstamo</label>
               <input
                 type="number"
+                onKeyDown={preventInvalidPositiveNumberKey}
                 min="0"
                 value={newLoanData.seguro_monto}
                 onChange={(e) => {
@@ -633,7 +639,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Desembolso Bruto Nuevo Préstamo</span>
                   <span className="font-mono text-sm font-semibold">{formatMoneda(proyeccion.desembolso)}</span>
                 </div>
-                <div className="text-purple-300 font-bold">
+                <div className="text-emerald-200 font-bold">
                   − Saldo Cancelado: {formatMoneda(totalCancelacion)}
                 </div>
                 <div className="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-700 pt-2 sm:pt-0 sm:pl-4">

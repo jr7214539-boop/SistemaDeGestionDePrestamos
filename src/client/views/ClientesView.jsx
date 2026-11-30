@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { 
   Users, 
   Search, 
@@ -10,13 +10,23 @@ import {
   ShieldCheck, 
   MapPin, 
   UserCheck, 
-  CheckCircle2, 
   XCircle, 
   ExternalLink,
+  LoaderCircle,
   Info
 } from 'lucide-react';
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
+import {
+  preventInvalidPositiveNumberKey,
+  formatPhoneNumber,
+  sanitizeDocumentId,
+  sanitizeNumericDocumentId,
+  sanitizePersonName
+} from '../utils/inputValidation';
+
+const ClienteUbicacionMap = lazy(() => import('../components/ClienteUbicacionMap')
+  .then((module) => ({ default: module.ClienteUbicacionMap })));
 
 export const ClientesView = ({ onNotify }) => {
   // Estado del formulario
@@ -26,6 +36,11 @@ export const ClientesView = ({ onNotify }) => {
   const [consultData, setConsultData] = useState([]);
   const [isConsultLoading, setIsConsultLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isGeocoding, setIsGeocoding] = useState(false);
+  const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+  const [ultimaDireccionGeocodificada, setUltimaDireccionGeocodificada] = useState('');
+  const [nivelUbicacion, setNivelUbicacion] = useState(null);
+  const geocodingInFlightRef = useRef(false);
   const [garanteReadOnly, setGaranteReadOnly] = useState(false);
 
   // Form State Inicial
@@ -41,6 +56,10 @@ export const ClientesView = ({ onNotify }) => {
     correo: '',
     direccion: '',
     referencia_direccion: '',
+    latitud: null,
+    longitud: null,
+    precision_ubicacion: null,
+    fecha_ubicacion: null,
     limite_credito: 50000,
     clasificacion: 'Bueno',
     estado: 'Activo',
@@ -103,18 +122,20 @@ export const ClientesView = ({ onNotify }) => {
   // Formateador de Cédula en vivo (000-0000000-0)
   const formatDocumentoInput = (val, tipoId) => {
     if (Number(tipoId) === 1) { // Cédula
+      if (val.includes('-')) return sanitizeNumericDocumentId(val);
       const digits = val.replace(/\D/g, '').slice(0, 11);
       if (digits.length <= 3) return digits;
       if (digits.length <= 10) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
       return `${digits.slice(0, 3)}-${digits.slice(3, 10)}-${digits.slice(10, 11)}`;
     } else if (Number(tipoId) === 2) { // RNC
+      if (val.includes('-')) return sanitizeNumericDocumentId(val);
       const digits = val.replace(/\D/g, '').slice(0, 9);
       if (digits.length <= 1) return digits;
       if (digits.length <= 3) return `${digits.slice(0, 1)}-${digits.slice(1)}`;
       if (digits.length <= 8) return `${digits.slice(0, 1)}-${digits.slice(1, 3)}-${digits.slice(3)}`;
       return `${digits.slice(0, 1)}-${digits.slice(1, 3)}-${digits.slice(3, 8)}-${digits.slice(8, 9)}`;
     }
-    return val.toUpperCase();
+    return sanitizeDocumentId(val);
   };
 
   // Búsqueda inversa: al digitar documento del cliente, verificar si ya existe como garante
@@ -203,6 +224,8 @@ export const ClientesView = ({ onNotify }) => {
 
   const handleReset = () => {
     setFormData(initialFormState);
+    setUltimaDireccionGeocodificada('');
+    setNivelUbicacion(null);
     setGaranteReadOnly(false);
     setActiveTab('generales');
   };
@@ -220,6 +243,10 @@ export const ClientesView = ({ onNotify }) => {
       correo: cli.correo || '',
       direccion: cli.direccion || '',
       referencia_direccion: cli.referencia_direccion || '',
+      latitud: cli.latitud ?? null,
+      longitud: cli.longitud ?? null,
+      precision_ubicacion: cli.precision_ubicacion ?? null,
+      fecha_ubicacion: cli.fecha_ubicacion || null,
       limite_credito: cli.limite_credito || 0,
       clasificacion: cli.clasificacion || 'Bueno',
       estado: cli.estado || 'Activo',
@@ -269,6 +296,17 @@ export const ClientesView = ({ onNotify }) => {
           ]
     });
 
+    setUltimaDireccionGeocodificada(
+      cli.latitud !== null && cli.latitud !== undefined && cli.longitud !== null && cli.longitud !== undefined
+        ? (cli.direccion || '').trim()
+        : ''
+    );
+    setNivelUbicacion(
+      cli.latitud !== null && cli.latitud !== undefined && cli.longitud !== null && cli.longitud !== undefined
+        ? 'guardada'
+        : null
+    );
+
     if (cli.id_garante) {
       setGaranteReadOnly(true);
     } else {
@@ -298,6 +336,119 @@ export const ClientesView = ({ onNotify }) => {
       if (onNotify) onNotify(err.message, 'error');
     });
   };
+
+  const handleSeleccionarUbicacion = async ({ lat, lng, precision = 'manual', resolverDireccion = true }) => {
+    const latitud = Number(lat.toFixed(6));
+    const longitud = Number(lng.toFixed(6));
+    setFormData(prev => ({
+      ...prev,
+      latitud,
+      longitud,
+      // Esta columna representa precisión GPS en metros; el origen visual
+      // (manual/dirección/sector) se conserva aparte para no enviar texto a PostgreSQL.
+      precision_ubicacion: null,
+      fecha_ubicacion: new Date().toISOString()
+    }));
+    setNivelUbicacion(precision);
+
+    if (!resolverDireccion) {
+      setUltimaDireccionGeocodificada(formData.direccion.trim());
+      return;
+    }
+
+    setIsReverseGeocoding(true);
+    try {
+      const res = await api.obtenerDireccionPorCoordenadas(latitud, longitud);
+      const direccionObtenida = (res.data.direccion || '').trim();
+      if (direccionObtenida) {
+        setFormData(prev => ({
+          ...prev,
+          direccion: direccionObtenida,
+          latitud,
+          longitud,
+          precision_ubicacion: null,
+          fecha_ubicacion: new Date().toISOString()
+        }));
+        setUltimaDireccionGeocodificada(direccionObtenida);
+        if (onNotify) onNotify('Ubicación y dirección residencial preparadas para guardar.', 'success');
+      }
+    } catch (err) {
+      if (onNotify) {
+        onNotify('El punto quedó marcado. Complete la dirección manualmente para guardar el cliente.', 'info');
+      }
+    } finally {
+      setIsReverseGeocoding(false);
+    }
+  };
+
+  const handleDireccionChange = (event) => {
+    const direccion = event.target.value;
+    const cambioDireccion = ultimaDireccionGeocodificada
+      && direccion.trim().toLocaleLowerCase('es') !== ultimaDireccionGeocodificada.toLocaleLowerCase('es');
+
+    setFormData(prev => ({
+      ...prev,
+      direccion,
+      ...(cambioDireccion ? {
+        latitud: null,
+        longitud: null,
+        precision_ubicacion: null,
+        fecha_ubicacion: null
+      } : {})
+    }));
+    if (cambioDireccion) setNivelUbicacion(null);
+  };
+
+  const handleGeocodificarDireccion = async () => {
+    const direccion = formData.direccion.trim();
+    if (direccion.length < 5 || geocodingInFlightRef.current) return;
+    if (tieneUbicacion && direccion.toLocaleLowerCase('es') === ultimaDireccionGeocodificada.toLocaleLowerCase('es')) return;
+
+    geocodingInFlightRef.current = true;
+    setIsGeocoding(true);
+    try {
+      const res = await api.geocodificarDireccion(direccion);
+      handleSeleccionarUbicacion({
+        lat: Number(res.data.latitud),
+        lng: Number(res.data.longitud),
+        precision: res.data.nivel_precision || 'direccion',
+        resolverDireccion: false
+      });
+      setUltimaDireccionGeocodificada(direccion);
+      if (onNotify) {
+        const mensaje = res.data.nivel_precision === 'sector'
+          ? 'Se ubicó el sector. Arrastre el marcador hasta la vivienda exacta.'
+          : 'Dirección localizada. Puede ajustar el marcador arrastrándolo.';
+        onNotify(mensaje, res.data.nivel_precision === 'sector' ? 'info' : 'success');
+      }
+    } catch (err) {
+      if (onNotify) onNotify(err.message || 'No fue posible ubicar esa dirección.', 'error');
+    } finally {
+      geocodingInFlightRef.current = false;
+      setIsGeocoding(false);
+    }
+  };
+
+  const handleLimpiarUbicacion = () => {
+    setFormData(prev => ({
+      ...prev,
+      latitud: null,
+      longitud: null,
+      precision_ubicacion: null,
+      fecha_ubicacion: null
+    }));
+    setNivelUbicacion(null);
+  };
+
+  const tieneUbicacion = formData.latitud !== null
+    && formData.latitud !== ''
+    && formData.longitud !== null
+    && formData.longitud !== ''
+    && Number.isFinite(Number(formData.latitud))
+    && Number.isFinite(Number(formData.longitud));
+  const mapaUrl = tieneUbicacion
+    ? `https://www.openstreetmap.org/?mlat=${formData.latitud}&mlon=${formData.longitud}#map=18/${formData.latitud}/${formData.longitud}`
+    : null;
 
   // Validaciones y Guardado
   const handleSubmit = async (e) => {
@@ -406,7 +557,7 @@ export const ClientesView = ({ onNotify }) => {
   return (
     <div className="space-y-6">
       {/* Header & Main Control Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center space-x-2">
             <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
@@ -454,7 +605,7 @@ export const ClientesView = ({ onNotify }) => {
       </div>
 
       {/* Main Tabs Navigation */}
-      <div className="flex overflow-x-auto space-x-2 pb-1 text-xs font-semibold border-b border-slate-200">
+      <div className="nc-form-tabs flex overflow-x-auto space-x-2 pb-1 text-xs font-semibold border-b border-slate-200">
         {[
           { id: 'generales', label: '1. Datos Generales', icon: UserCheck },
           { id: 'direccion', label: '2. Dirección y Ubicación', icon: MapPin },
@@ -473,7 +624,7 @@ export const ClientesView = ({ onNotify }) => {
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2.5 rounded-t-xl transition-all flex items-center space-x-2 whitespace-nowrap border-b-2 font-medium ${
                 isActive
-                  ? 'border-indigo-600 bg-white text-indigo-700 shadow-xs'
+                  ? 'border-emerald-700 bg-white text-indigo-700 shadow-xs'
                   : 'border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100/50'
               }`}
             >
@@ -513,7 +664,12 @@ export const ClientesView = ({ onNotify }) => {
                   required
                   value={formData.numero_documento}
                   onChange={handleClienteDocChange}
-                  placeholder={Number(formData.tipo_documento_id) === 1 ? '000-0000000-0' : 'Número único'}
+                  inputMode={Number(formData.tipo_documento_id) === 3 ? 'text' : 'numeric'}
+                  placeholder={Number(formData.tipo_documento_id) === 1
+                    ? '000-0000000-0'
+                    : Number(formData.tipo_documento_id) === 2
+                      ? '0-00-00000-0'
+                      : 'ABC-123456'}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
                 />
                 <span className="text-[10px] text-slate-400 mt-1 block">Búsqueda inversa automática si ya está registrado como garante.</span>
@@ -538,7 +694,8 @@ export const ClientesView = ({ onNotify }) => {
                   type="text"
                   required
                   value={formData.nombres}
-                  onChange={(e) => setFormData({ ...formData, nombres: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, nombres: sanitizePersonName(e.target.value) })}
+                  autoComplete="given-name"
                   placeholder="Ej. Juan Alberto"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
                 />
@@ -550,7 +707,8 @@ export const ClientesView = ({ onNotify }) => {
                   type="text"
                   required
                   value={formData.apellidos}
-                  onChange={(e) => setFormData({ ...formData, apellidos: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, apellidos: sanitizePersonName(e.target.value) })}
+                  autoComplete="family-name"
                   placeholder="Ej. Pérez Rosario"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
                 />
@@ -601,6 +759,7 @@ export const ClientesView = ({ onNotify }) => {
                   step="1000"
                   required
                   value={formData.limite_credito}
+                  onKeyDown={preventInvalidPositiveNumberKey}
                   onChange={(e) => setFormData({ ...formData, limite_credito: Number(e.target.value) })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-indigo-700 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
                 />
@@ -640,28 +799,108 @@ export const ClientesView = ({ onNotify }) => {
         {activeTab === 'direccion' && (
           <div className="space-y-4">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Dirección Residencial</h3>
-            <div className="space-y-4 max-w-2xl">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Dirección Completa *</label>
-                <textarea
-                  required
-                  rows="3"
-                  value={formData.direccion}
-                  onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
-                  placeholder="Calle, Número de casa o edificio, Sector, Municipio, Provincia..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
-                />
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]">
+              <div className="space-y-4">
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-3">
+                    <label className="block text-xs font-semibold text-slate-700">Dirección Completa *</label>
+                    <button
+                      type="button"
+                      onClick={handleGeocodificarDireccion}
+                      disabled={isGeocoding || formData.direccion.trim().length < 5}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {isGeocoding ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
+                      {isGeocoding ? 'Ubicando…' : 'Ubicar en el mapa'}
+                    </button>
+                  </div>
+                  <textarea
+                    required
+                    rows="3"
+                    value={formData.direccion}
+                    onChange={handleDireccionChange}
+                    onBlur={handleGeocodificarDireccion}
+                    placeholder="Calle, Número de casa o edificio, Sector, Municipio, Provincia..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Puntos de Referencia e Indicaciones</label>
+                  <textarea
+                    rows="2"
+                    value={formData.referencia_direccion}
+                    onChange={(e) => setFormData({ ...formData, referencia_direccion: e.target.value })}
+                    placeholder="Ej. Frente a la farmacia Carol, cerca del parque central..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <MapPin className="h-5 w-5 shrink-0 text-emerald-700" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        {tieneUbicacion ? 'Ubicación residencial registrada' : 'Ubicación residencial no registrada'}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {isReverseGeocoding
+                          ? 'Obteniendo la dirección del punto seleccionado…'
+                          : tieneUbicacion
+                          ? (nivelUbicacion === 'sector'
+                            ? 'Ubicación aproximada del sector. Ajuste el marcador sobre la vivienda.'
+                            : 'Punto residencial marcado. Puede ajustarlo en el mapa.')
+                          : 'Ubique la residencia y haga clic sobre el punto exacto.'}
+                      </p>
+                    </div>
+                  </div>
+                  {tieneUbicacion && (
+                    <button
+                      type="button"
+                      onClick={handleLimpiarUbicacion}
+                      className="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                    >
+                      Quitar ubicación
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Puntos de Referencia e Indicaciones</label>
-                <textarea
-                  rows="2"
-                  value={formData.referencia_direccion}
-                  onChange={(e) => setFormData({ ...formData, referencia_direccion: e.target.value })}
-                  placeholder="Ej. Frente a la farmacia Carol, cerca del parque central..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
-                />
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 min-h-[310px]">
+                <Suspense fallback={(
+                  <div className="flex min-h-[310px] items-center justify-center text-xs font-semibold text-slate-500">
+                    Cargando mapa…
+                  </div>
+                )}>
+                  <ClienteUbicacionMap
+                    latitud={formData.latitud}
+                    longitud={formData.longitud}
+                    onChange={handleSeleccionarUbicacion}
+                  />
+                </Suspense>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3">
+                  <div>
+                    <p className="text-[11px] font-bold text-slate-700">
+                      {tieneUbicacion ? 'Residencia marcada' : 'Seleccione la residencia del cliente'}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-slate-500">
+                      {tieneUbicacion
+                        ? `${Number(formData.latitud).toFixed(6)}, ${Number(formData.longitud).toFixed(6)}`
+                        : 'Acerque el mapa y haga clic. Luego puede arrastrar el marcador.'}
+                    </p>
+                  </div>
+                  {tieneUbicacion && (
+                    <a
+                      href={mapaUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-900"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Ampliar mapa
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -705,12 +944,14 @@ export const ClientesView = ({ onNotify }) => {
 
                   <div className="flex-1">
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength="19"
                       required
                       value={tel.numero}
                       onChange={(e) => {
                         const updated = [...formData.telefonos];
-                        updated[idx].numero = e.target.value;
+                        updated[idx].numero = formatPhoneNumber(e.target.value);
                         setFormData({ ...formData, telefonos: updated });
                       }}
                       placeholder="809-555-0101"
@@ -754,27 +995,27 @@ export const ClientesView = ({ onNotify }) => {
         {activeTab === 'garante' && (
           <div className="space-y-4">
             <div className="border-b border-slate-100 pb-2">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
-                <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                <span>Datos del Garante (Solidario / Fiador)</span>
-              </h3>
+              <h3 className="text-sm font-bold text-slate-900">Datos del Garante (Solidario / Fiador)</h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Al ingresar el documento, se valida que no sea el cliente. Si ya existe, se cargan sus datos automáticamente. Si no existe, se registra como una nueva persona.
               </p>
             </div>
 
             {garanteReadOnly && (
-              <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl flex items-center justify-between">
-                <span>🔒 Este garante ya se encuentra registrado en el sistema. Los datos están en modo solo lectura.</span>
+              <div className="nc-existing-guarantor flex min-h-11 flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs sm:h-11 sm:flex-row sm:items-center sm:justify-between sm:py-0">
+                <div className="flex min-w-0 items-center gap-2 text-emerald-700">
+                  <strong className="shrink-0 text-xs font-bold leading-none text-emerald-900">Garante registrado</strong>
+                  <span className="truncate text-xs leading-none">Datos cargados en modo de solo lectura.</span>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     setGaranteReadOnly(false);
                     setFormData(prev => ({ ...prev, id_garante: null }));
                   }}
-                  className="text-amber-900 font-bold underline ml-2"
+                  className="h-8 shrink-0 cursor-pointer rounded-lg border border-emerald-300 bg-white px-3 text-[11px] font-bold leading-none text-emerald-800 transition-colors hover:bg-emerald-100"
                 >
-                  Cambiar Garante
+                  Elegir otro garante
                 </button>
               </div>
             )}
@@ -805,7 +1046,12 @@ export const ClientesView = ({ onNotify }) => {
                   disabled={garanteReadOnly}
                   value={formData.garante_datos.numero_documento}
                   onChange={handleGaranteDocChange}
-                  placeholder="000-0000000-0"
+                  inputMode={Number(formData.garante_datos.tipo_documento_id) === 3 ? 'text' : 'numeric'}
+                  placeholder={Number(formData.garante_datos.tipo_documento_id) === 1
+                    ? '000-0000000-0'
+                    : Number(formData.garante_datos.tipo_documento_id) === 2
+                      ? '0-00-00000-0'
+                      : 'ABC-123456'}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-medium bg-white disabled:bg-slate-100"
                 />
               </div>
@@ -819,7 +1065,7 @@ export const ClientesView = ({ onNotify }) => {
                   value={formData.garante_datos.nombres}
                   onChange={(e) => setFormData({
                     ...formData,
-                    garante_datos: { ...formData.garante_datos, nombres: e.target.value }
+                    garante_datos: { ...formData.garante_datos, nombres: sanitizePersonName(e.target.value) }
                   })}
                   placeholder="Ej. Carlos Manuel"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white disabled:bg-slate-100"
@@ -835,7 +1081,7 @@ export const ClientesView = ({ onNotify }) => {
                   value={formData.garante_datos.apellidos}
                   onChange={(e) => setFormData({
                     ...formData,
-                    garante_datos: { ...formData.garante_datos, apellidos: e.target.value }
+                    garante_datos: { ...formData.garante_datos, apellidos: sanitizePersonName(e.target.value) }
                   })}
                   placeholder="Ej. Martínez Gómez"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white disabled:bg-slate-100"
@@ -845,12 +1091,14 @@ export const ClientesView = ({ onNotify }) => {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono Garante</label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength="19"
                   disabled={garanteReadOnly}
                   value={formData.garante_datos.telefono}
                   onChange={(e) => setFormData({
                     ...formData,
-                    garante_datos: { ...formData.garante_datos, telefono: e.target.value }
+                    garante_datos: { ...formData.garante_datos, telefono: formatPhoneNumber(e.target.value) }
                   })}
                   placeholder="809-555-0999"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white disabled:bg-slate-100"
@@ -918,7 +1166,7 @@ export const ClientesView = ({ onNotify }) => {
                   value={formData.laborales.cargo_ocupacion}
                   onChange={(e) => setFormData({
                     ...formData,
-                    laborales: { ...formData.laborales, cargo_ocupacion: e.target.value }
+                    laborales: { ...formData.laborales, cargo_ocupacion: sanitizePersonName(e.target.value) }
                   })}
                   placeholder="Ej. Analista de Sistemas"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
@@ -946,6 +1194,7 @@ export const ClientesView = ({ onNotify }) => {
                   min="0"
                   step="100"
                   value={formData.laborales.sueldo}
+                  onKeyDown={preventInvalidPositiveNumberKey}
                   onChange={(e) => setFormData({
                     ...formData,
                     laborales: { ...formData.laborales, sueldo: Number(e.target.value) }
@@ -958,11 +1207,13 @@ export const ClientesView = ({ onNotify }) => {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono de la Empresa</label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength="19"
                   value={formData.laborales.telefono_empresa}
                   onChange={(e) => setFormData({
                     ...formData,
-                    laborales: { ...formData.laborales, telefono_empresa: e.target.value }
+                    laborales: { ...formData.laborales, telefono_empresa: formatPhoneNumber(e.target.value) }
                   })}
                   placeholder="809-555-4000"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
@@ -1008,7 +1259,7 @@ export const ClientesView = ({ onNotify }) => {
                       value={ref.nombre}
                       onChange={(e) => {
                         const updated = [...formData.referencias];
-                        updated[idx].nombre = e.target.value;
+                        updated[idx].nombre = sanitizePersonName(e.target.value);
                         setFormData({ ...formData, referencias: updated });
                       }}
                       placeholder={`Nombre de referencia #${idx + 1}`}
@@ -1018,12 +1269,14 @@ export const ClientesView = ({ onNotify }) => {
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">Teléfono de Contacto *</label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength="19"
                       required
                       value={ref.telefono}
                       onChange={(e) => {
                         const updated = [...formData.referencias];
-                        updated[idx].telefono = e.target.value;
+                        updated[idx].telefono = formatPhoneNumber(e.target.value);
                         setFormData({ ...formData, referencias: updated });
                       }}
                       placeholder="809-555-9000"
@@ -1056,7 +1309,7 @@ export const ClientesView = ({ onNotify }) => {
                       value={fam.nombre}
                       onChange={(e) => {
                         const updated = [...formData.familiares];
-                        updated[idx].nombre = e.target.value;
+                        updated[idx].nombre = sanitizePersonName(e.target.value);
                         setFormData({ ...formData, familiares: updated });
                       }}
                       placeholder="Nombre del familiar"
@@ -1072,7 +1325,7 @@ export const ClientesView = ({ onNotify }) => {
                         value={fam.parentesco}
                         onChange={(e) => {
                           const updated = [...formData.familiares];
-                          updated[idx].parentesco = e.target.value;
+                          updated[idx].parentesco = sanitizePersonName(e.target.value);
                           setFormData({ ...formData, familiares: updated });
                         }}
                         placeholder="Ej. Esposa, Madre, Hermano"
@@ -1082,11 +1335,13 @@ export const ClientesView = ({ onNotify }) => {
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">Teléfono</label>
                       <input
-                        type="text"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength="19"
                         value={fam.telefono}
                         onChange={(e) => {
                           const updated = [...formData.familiares];
-                          updated[idx].telefono = e.target.value;
+                          updated[idx].telefono = formatPhoneNumber(e.target.value);
                           setFormData({ ...formData, familiares: updated });
                         }}
                         placeholder="809-555-0000"

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Avatar corporativo turquesa">
+  <rect width="160" height="160" rx="32" fill="#dff3f2"/>
+  <circle cx="80" cy="59" r="30" fill="#e0a27c"/>
+  <path d="M49 59c-2-27 10-42 32-42 24 0 36 16 34 44-9-15-21-24-36-26-10 10-20 18-30 24Z" fill="#51362f"/>
+  <path d="M25 160c5-42 25-63 55-63s50 21 55 63" fill="#267a78"/>
+  <path d="m62 101 18 18 18-18 8 59H54Z" fill="#f8ffff"/>
+</svg>

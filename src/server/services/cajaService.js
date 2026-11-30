@@ -4,7 +4,7 @@ export const cajaService = {
   /**
    * Obtiene el arqueo de caja para una fecha dada (por defecto hoy) y opcionalmente un usuario
    */
-  getArqueo({ fecha = new Date().toISOString().split('T')[0], usuario = '' } = {}) {
+  async getArqueo({ fecha = new Date().toISOString().split('T')[0], usuario = '' } = {}) {
     let queryRecibos = `
       SELECT r.*,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
@@ -23,7 +23,7 @@ export const cajaService = {
     }
 
     queryRecibos += ' ORDER BY r.id DESC';
-    const recibos = db.prepare(queryRecibos).all(...params);
+    const recibos = await db.prepare(queryRecibos).all(...params);
 
     // Totales Generales
     let totalRecaudado = 0;

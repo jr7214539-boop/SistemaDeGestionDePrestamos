@@ -1,14 +1,14 @@
-import { db, initDatabase } from '../src/server/db/database.js';
+import { closeDatabase, initDatabase } from '../src/server/db/database.js';
 import { prestamoService } from '../src/server/services/prestamoService.js';
 import { reciboService } from '../src/server/services/reciboService.js';
 
 console.log('--- REINICIANDO BASE DE DATOS Y POBLANDO DATOS SEMILLA ---');
-initDatabase(true);
+await initDatabase(true);
 
 console.log('--- GENERANDO 8 PRÉSTAMOS DE PRUEBA EN DISTINTOS ESTADOS ---');
 
 // Préstamo 1: Cliente Juan Pérez (Saldo Insoluto, Mensual, 12 cuotas, Activo con 2 pagos normales)
-const p1 = prestamoService.crearPrestamo({
+const p1 = await prestamoService.crearPrestamo({
   cliente_id: 1,
   tipo_prestamo_id: 1, // Personal
   monto: 80000,
@@ -30,7 +30,7 @@ const p1 = prestamoService.crearPrestamo({
 console.log(`Préstamo 1 creado: #${p1.numero} (Insoluto, Activo)`);
 
 // Aplicar 2 cuotas a P1
-reciboService.aplicarPago({
+await reciboService.aplicarPago({
   prestamo_id: p1.id,
   tipo_pago: 'normal',
   monto_recibido: p1.cuotas[0].valor_cuota,
@@ -38,7 +38,7 @@ reciboService.aplicarPago({
   metodo_pago: 'Transferencia',
   detalles_pago: 'Pago cuota 1 en fecha'
 });
-reciboService.aplicarPago({
+await reciboService.aplicarPago({
   prestamo_id: p1.id,
   tipo_pago: 'normal',
   monto_recibido: p1.cuotas[1].valor_cuota,
@@ -48,7 +48,7 @@ reciboService.aplicarPago({
 });
 
 // Préstamo 2: Cliente María Gómez (Saldo Absoluto, Quincenal, 6 cuotas, Vencido con Mora)
-const p2 = prestamoService.crearPrestamo({
+const p2 = await prestamoService.crearPrestamo({
   cliente_id: 2,
   tipo_prestamo_id: 2, // Vehículo
   monto: 50000,
@@ -70,7 +70,7 @@ const p2 = prestamoService.crearPrestamo({
 console.log(`Préstamo 2 creado: #${p2.numero} (Absoluto, Vencido)`);
 
 // Préstamo 3: Cliente Carlos Rodríguez (Saldo Fijo, Semanal, 8 cuotas, Activo)
-const p3 = prestamoService.crearPrestamo({
+const p3 = await prestamoService.crearPrestamo({
   cliente_id: 3,
   tipo_prestamo_id: 1, // Personal
   monto: 30000,
@@ -90,7 +90,7 @@ const p3 = prestamoService.crearPrestamo({
   fecha_primer_pago: '2026-10-08'
 });
 // Pagar la 1ra cuota para que el motor de Saldo Fijo genere automáticamente la 2da cuota
-reciboService.aplicarPago({
+await reciboService.aplicarPago({
   prestamo_id: p3.id,
   tipo_pago: 'normal',
   monto_recibido: p3.cuotas[0].valor_cuota,
@@ -101,7 +101,7 @@ reciboService.aplicarPago({
 console.log(`Préstamo 3 creado: #${p3.numero} (Saldo Fijo, Cuota 1 pagada y Cuota 2 autogenerada)`);
 
 // Préstamo 4: Cliente Ferretería El Progreso (Comercial, Mensual, 10 cuotas, Abono a Capital realizado)
-const p4 = prestamoService.crearPrestamo({
+const p4 = await prestamoService.crearPrestamo({
   cliente_id: 4,
   tipo_prestamo_id: 3, // Comercial
   monto: 200000,
@@ -121,7 +121,7 @@ const p4 = prestamoService.crearPrestamo({
   fecha_primer_pago: '2026-12-10'
 });
 // Aplicar abono a capital de 50,000
-reciboService.aplicarPago({
+await reciboService.aplicarPago({
   prestamo_id: p4.id,
   tipo_pago: 'abono_capital',
   monto_recibido: 50000,
@@ -131,7 +131,7 @@ reciboService.aplicarPago({
 console.log(`Préstamo 4 creado: #${p4.numero} (Insoluto, con Abono a Capital)`);
 
 // Préstamo 5: Cliente David Smith (Vehículo, Intersemanal, 4 cuotas, Totalmente Saldado)
-const p5 = prestamoService.crearPrestamo({
+const p5 = await prestamoService.crearPrestamo({
   cliente_id: 6,
   tipo_prestamo_id: 2,
   monto: 40000,
@@ -152,7 +152,7 @@ const p5 = prestamoService.crearPrestamo({
 });
 // Saldar todas las cuotas
 for (const c of p5.cuotas) {
-  reciboService.aplicarPago({
+  await reciboService.aplicarPago({
     prestamo_id: p5.id,
     tipo_pago: 'normal',
     monto_recibido: c.valor_cuota,
@@ -164,7 +164,7 @@ for (const c of p5.cuotas) {
 console.log(`Préstamo 5 creado: #${p5.numero} (Absoluto, Totalmente SALDADO)`);
 
 // Préstamo 6: Cliente Rosa Vargas (Diario con fines de semana excluidos, 15 cuotas, Activo)
-const p6 = prestamoService.crearPrestamo({
+const p6 = await prestamoService.crearPrestamo({
   cliente_id: 7,
   tipo_prestamo_id: 1,
   monto: 25000,
@@ -186,7 +186,7 @@ const p6 = prestamoService.crearPrestamo({
 console.log(`Préstamo 6 creado: #${p6.numero} (Diario, excluyendo sábados y domingos)`);
 
 // Préstamo 7: Cliente Pedro Almonte (Hipotecario, Trimestral, 4 cuotas, Activo)
-const p7 = prestamoService.crearPrestamo({
+const p7 = await prestamoService.crearPrestamo({
   cliente_id: 8,
   tipo_prestamo_id: 4,
   monto: 60000,
@@ -208,7 +208,7 @@ const p7 = prestamoService.crearPrestamo({
 console.log(`Préstamo 7 creado: #${p7.numero} (Trimestral, Insoluto)`);
 
 // Préstamo 8: Cliente Yomaira Bautista (Personal, Quincenal, 6 cuotas, Activo)
-const p8 = prestamoService.crearPrestamo({
+const p8 = await prestamoService.crearPrestamo({
   cliente_id: 9,
   tipo_prestamo_id: 1,
   monto: 35000,
@@ -230,7 +230,9 @@ const p8 = prestamoService.crearPrestamo({
 console.log(`Préstamo 8 creado: #${p8.numero} (Quincenal, Absoluto)`);
 
 // Sincronizar cuotas vencidas y mora acumulada en la base de datos (p. ej. Préstamo 2 Vencido)
-const syncInfo = prestamoService.sincronizarCuotasVencidas();
+const syncInfo = await prestamoService.sincronizarCuotasVencidas();
 console.log(`Sincronización de cartera: ${syncInfo.cuotasActualizadas} cuotas marcadas como Vencidas con mora calculada.`);
 
 console.log('--- BASE DE DATOS Y 8 PRÉSTAMOS SEMILLA GENERADOS SATISFACTORIAMENTE ---');
+
+await closeDatabase();

@@ -9,12 +9,12 @@ export const prestamoService = {
   /**
    * Obtiene catálogos para la apertura de préstamos
    */
-  getCatalogos() {
-    const tiposPrestamo = db.prepare("SELECT * FROM tipos_prestamo WHERE estado = 'Activo'").all();
-    const tiposPlazo = db.prepare("SELECT * FROM tipos_plazo WHERE estado = 'Activo'").all();
-    const tiposAmortizacion = db.prepare("SELECT * FROM tipos_amortizacion").all();
-    const tiposDocumento = db.prepare("SELECT * FROM tipos_documento WHERE estado = 'Activo'").all();
-    const nacionalidades = db.prepare("SELECT * FROM nacionalidades").all();
+  async getCatalogos() {
+    const tiposPrestamo = await db.prepare("SELECT * FROM tipos_prestamo WHERE estado = 'Activo'").all();
+    const tiposPlazo = await db.prepare("SELECT * FROM tipos_plazo WHERE estado = 'Activo'").all();
+    const tiposAmortizacion = await db.prepare("SELECT * FROM tipos_amortizacion").all();
+    const tiposDocumento = await db.prepare("SELECT * FROM tipos_documento WHERE estado = 'Activo'").all();
+    const nacionalidades = await db.prepare("SELECT * FROM nacionalidades").all();
 
     return {
       tiposPrestamo,
@@ -28,10 +28,12 @@ export const prestamoService = {
   /**
    * Genera el siguiente número correlativo de préstamo (ej. PREST-2026-0001)
    */
-  generarSiguienteNumero() {
+  async generarSiguienteNumero() {
+    // Serializa el correlativo dentro de la transacción para evitar números duplicados.
+    await db.prepare('SELECT pg_advisory_xact_lock(?)').get(91826001);
     const anio = new Date().getFullYear();
     const prefijo = `PREST-${anio}-`;
-    const ultimo = db.prepare(`
+    const ultimo = await db.prepare(`
       SELECT numero FROM prestamos 
       WHERE numero LIKE ? 
       ORDER BY id DESC LIMIT 1
@@ -48,7 +50,7 @@ export const prestamoService = {
   /**
    * Realiza la simulación / vista previa del cálculo sin persistir en BD
    */
-  calcularSimulacion(params) {
+  async calcularSimulacion(params) {
     const {
       cliente_id,
       monto,
@@ -66,8 +68,8 @@ export const prestamoService = {
       fecha_primer_pago
     } = params;
 
-    const tipoPlazo = db.prepare('SELECT * FROM tipos_plazo WHERE id = ?').get(tipo_plazo_id);
-    const tipoAmort = db.prepare('SELECT * FROM tipos_amortizacion WHERE id = ?').get(tipo_amortizacion_id);
+    const tipoPlazo = await db.prepare('SELECT * FROM tipos_plazo WHERE id = ?').get(tipo_plazo_id);
+    const tipoAmort = await db.prepare('SELECT * FROM tipos_amortizacion WHERE id = ?').get(tipo_amortizacion_id);
 
     if (!tipoPlazo) throw new Error('Tipo de plazo no válido.');
     if (!tipoAmort) throw new Error('Tipo de amortización no válido.');
@@ -99,9 +101,9 @@ export const prestamoService = {
     // Validar crédito si se proporcionó cliente_id
     let creditoInfo = null;
     if (cliente_id) {
-      const cliente = db.prepare('SELECT id, nombres, apellidos, limite_credito FROM clientes WHERE id = ?').get(cliente_id);
+      const cliente = await db.prepare('SELECT id, nombres, apellidos, limite_credito FROM clientes WHERE id = ?').get(cliente_id);
       if (cliente) {
-        const deuda = db.prepare("SELECT COALESCE(SUM(capital_pendiente), 0) as deuda FROM prestamos WHERE cliente_id = ? AND estado = 'Activo'").get(cliente_id);
+        const deuda = await db.prepare("SELECT COALESCE(SUM(capital_pendiente), 0) as deuda FROM prestamos WHERE cliente_id = ? AND estado = 'Activo'").get(cliente_id);
         const deudaActual = deuda ? deuda.deuda : 0;
         const disponible = Math.max(0, cliente.limite_credito - deudaActual);
         const superaLimite = Number(monto) > disponible;
@@ -128,8 +130,8 @@ export const prestamoService = {
   /**
    * Guarda un nuevo préstamo de forma atómica con su tabla de cuotas
    */
-  crearPrestamo(params, usuario = 'admin') {
-    return runInTransaction(() => {
+  async crearPrestamo(params, usuario = 'admin') {
+    return runInTransaction(async () => {
       const {
         cliente_id,
         tipo_prestamo_id,
@@ -150,8 +152,11 @@ export const prestamoService = {
         fecha_primer_pago
       } = params;
 
-      // 1. Validar cliente
-      const cliente = db.prepare('SELECT * FROM clientes WHERE id = ?').get(cliente_id);
+      // Una sola operación por cliente puede validar/consumir su crédito a la vez.
+      await db.prepare('SELECT pg_advisory_xact_lock(?, ?)').get(91827, Number(cliente_id));
+
+      // 1. Validar cliente y mantener su fila bloqueada hasta confirmar la operación.
+      const cliente = await db.prepare('SELECT * FROM clientes WHERE id = ? FOR UPDATE').get(cliente_id);
       if (!cliente) throw new Error('Cliente no encontrado.');
       if (cliente.estado !== 'Activo') throw new Error('El cliente no se encuentra en estado Activo.');
 
@@ -163,7 +168,7 @@ export const prestamoService = {
         queryDeuda += ` AND id NOT IN (${excluirIds.map(() => '?').join(',')})`;
         paramsDeuda.push(...excluirIds);
       }
-      const deuda = db.prepare(queryDeuda).get(...paramsDeuda);
+      const deuda = await db.prepare(queryDeuda).get(...paramsDeuda);
       const deudaActual = deuda ? deuda.deuda : 0;
       const disponible = Math.max(0, cliente.limite_credito - deudaActual);
       if (Number(monto) > disponible) {
@@ -171,8 +176,8 @@ export const prestamoService = {
       }
 
       // 3. Ejecutar cálculo
-      const tipoPlazo = db.prepare('SELECT * FROM tipos_plazo WHERE id = ?').get(tipo_plazo_id);
-      const tipoAmort = db.prepare('SELECT * FROM tipos_amortizacion WHERE id = ?').get(tipo_amortizacion_id);
+      const tipoPlazo = await db.prepare('SELECT * FROM tipos_plazo WHERE id = ?').get(tipo_plazo_id);
+      const tipoAmort = await db.prepare('SELECT * FROM tipos_amortizacion WHERE id = ?').get(tipo_amortizacion_id);
 
       const fPrimerPago = fecha_primer_pago || calcularFechaPrimerPagoDefecto(
         fecha_apertura,
@@ -198,10 +203,10 @@ export const prestamoService = {
         fechaPrimerPago: fPrimerPago
       });
 
-      const numeroPrestamo = this.generarSiguienteNumero();
+      const numeroPrestamo = await this.generarSiguienteNumero();
 
       // 4. Insertar cabecera
-      const insertCabecera = db.prepare(`
+      const insertCabecera = await db.prepare(`
         INSERT INTO prestamos (
           numero, cliente_id, tipo_prestamo_id, monto, plazo, tasa,
           tipo_plazo_id, tipo_amortizacion_id, incluye_sabado, incluye_domingo,
@@ -217,7 +222,7 @@ export const prestamoService = {
         )
       `);
 
-      const res = insertCabecera.run(
+      const res = await insertCabecera.run(
         numeroPrestamo,
         cliente_id,
         tipo_prestamo_id,
@@ -255,17 +260,17 @@ export const prestamoService = {
           prestamo_id, numero_cuota, fecha_pago, capital, interes,
           seguro, gasto_cierre, mora_acumulada, valor_cuota,
           capital_pagado, interes_pagado, seguro_pagado, gasto_cierre_pagado, mora_pagada,
-          balance, estado
+          balance, estado, usuario_creacion
         ) VALUES (
           ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
           0, 0, 0, 0, 0,
-          ?, 'Pendiente'
+          ?, 'Pendiente', ?
         )
       `);
 
       for (const c of cuotasAInsertar) {
-        insertCuota.run(
+        await insertCuota.run(
           prestamoId,
           c.numero_cuota,
           c.fecha_pago,
@@ -275,26 +280,39 @@ export const prestamoService = {
           c.gasto_cierre,
           c.mora_acumulada,
           c.valor_cuota,
-          c.balance
+          c.balance,
+          usuario
         );
       }
 
-      return this.getById(prestamoId);
+      return await this.getById(prestamoId);
     });
   },
 
   /**
    * Obtiene un préstamo por ID con sus cuotas y cliente
    */
-  getById(id) {
-    const prestamo = db.prepare(`
+  async getById(id) {
+    const prestamo = await db.prepare(`
       SELECT p.*,
              c.nombres as cliente_nombres,
              c.apellidos as cliente_apellidos,
              c.numero_documento as cliente_documento,
+             c.fecha_nacimiento as cliente_fecha_nacimiento,
+             c.estado_civil as cliente_estado_civil,
+             nc.nombre as cliente_nacionalidad,
              c.correo as cliente_correo,
              c.direccion as cliente_direccion,
              (SELECT numero FROM clientes_telefonos WHERE cliente_id = c.id AND principal = 1 LIMIT 1) as cliente_telefono,
+             g.nombres as garante_nombres,
+             g.apellidos as garante_apellidos,
+             g.numero_documento as garante_documento,
+             g.fecha_nacimiento as garante_fecha_nacimiento,
+             g.estado_civil as garante_estado_civil,
+             ng.nombre as garante_nacionalidad,
+             g.correo as garante_correo,
+             g.direccion as garante_direccion,
+             (SELECT numero FROM clientes_telefonos WHERE cliente_id = g.id AND principal = 1 LIMIT 1) as garante_telefono,
              tp.nombre as tipo_prestamo_nombre,
              tpl.nombre as tipo_plazo_nombre,
              tpl.codigo as tipo_plazo_codigo,
@@ -303,6 +321,9 @@ export const prestamoService = {
              ta.codigo as tipo_amortizacion_codigo
       FROM prestamos p
       JOIN clientes c ON p.cliente_id = c.id
+      LEFT JOIN nacionalidades nc ON c.nacionalidad_id = nc.id
+      LEFT JOIN clientes g ON c.id_garante = g.id
+      LEFT JOIN nacionalidades ng ON g.nacionalidad_id = ng.id
       JOIN tipos_prestamo tp ON p.tipo_prestamo_id = tp.id
       JOIN tipos_plazo tpl ON p.tipo_plazo_id = tpl.id
       JOIN tipos_amortizacion ta ON p.tipo_amortizacion_id = ta.id
@@ -313,14 +334,14 @@ export const prestamoService = {
 
     // Actualizar estado de cuotas vencidas y mora dinámica
     const hoyStr = new Date().toISOString().split('T')[0];
-    const cuotas = db.prepare(`
+    const cuotas = await db.prepare(`
       SELECT * FROM prestamos_cuotas 
       WHERE prestamo_id = ? 
       ORDER BY numero_cuota ASC
     `).all(id);
 
     let moraTotalPendiente = 0;
-    const cuotasProcesadas = cuotas.map(c => {
+    const cuotasProcesadas = await Promise.all(cuotas.map(async (c) => {
       let moraSugerida = c.mora_acumulada;
       let estadoActual = c.estado;
 
@@ -332,7 +353,7 @@ export const prestamoService = {
         // Persistir estado Vencida y mora acumulada en base de datos
         if (c.estado !== estadoActual || c.mora_acumulada !== moraSugerida) {
           try {
-            db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?')
+            await db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?')
               .run(estadoActual, moraSugerida, c.id);
           } catch (dbErr) {
             // Manejo preventivo si la conexión está ocupada
@@ -349,13 +370,13 @@ export const prestamoService = {
         mora_pendiente: moraPendienteCuota,
         estado: estadoActual
       };
-    });
+    }));
 
     prestamo.cuotas = cuotasProcesadas;
     prestamo.mora_pendiente = Number(moraTotalPendiente.toFixed(2));
 
     // Recibos aplicados
-    prestamo.recibos = db.prepare(`
+    prestamo.recibos = await db.prepare(`
       SELECT r.* 
       FROM recibos_ingreso r 
       WHERE r.prestamo_id = ? 
@@ -368,7 +389,7 @@ export const prestamoService = {
   /**
    * Lista préstamos con filtros para consultas y modales
    */
-  getAll({ search = '', estado = '', cliente_id = null, limit = 100 } = {}) {
+  async getAll({ search = '', estado = '', cliente_id = null, limit = 100 } = {}) {
     let query = `
       SELECT p.*,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
@@ -409,23 +430,23 @@ export const prestamoService = {
     query += ` ORDER BY p.id DESC LIMIT ?`;
     params.push(limit);
 
-    return db.prepare(query).all(...params);
+    return await db.prepare(query).all(...params);
   },
 
   /**
    * Sincroniza y persiste el estado de cuotas vencidas y mora acumulada en toda la cartera
    */
-  sincronizarCuotasVencidas(fechaStr = new Date().toISOString().split('T')[0]) {
-    const prestamosActivos = db.prepare("SELECT id, tipo_mora, valor_mora FROM prestamos WHERE estado = 'Activo'").all();
+  async sincronizarCuotasVencidas(fechaStr = new Date().toISOString().split('T')[0]) {
+    const prestamosActivos = await db.prepare("SELECT id, tipo_mora, valor_mora FROM prestamos WHERE estado = 'Activo'").all();
     let cuotasActualizadas = 0;
 
     for (const p of prestamosActivos) {
-      const cuotas = db.prepare("SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? AND estado != 'Pagada' AND fecha_pago < ?").all(p.id, fechaStr);
+      const cuotas = await db.prepare("SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? AND estado != 'Pagada' AND fecha_pago < ?").all(p.id, fechaStr);
       for (const c of cuotas) {
         const mora = calcularMoraCuota(c, p.tipo_mora, p.valor_mora, fechaStr);
         const nuevoEstado = 'Vencida';
         if (c.estado !== nuevoEstado || c.mora_acumulada !== mora) {
-          db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?').run(nuevoEstado, mora, c.id);
+          await db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?').run(nuevoEstado, mora, c.id);
           cuotasActualizadas++;
         }
       }

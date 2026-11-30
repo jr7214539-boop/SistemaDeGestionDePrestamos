@@ -13,6 +13,9 @@ import {
   ArrowDownRight
 } from 'lucide-react';
 import { api } from '../services/api';
+import NexoLogo from '../components/NexoLogo';
+
+const INSTITUCION = import.meta.env.VITE_CREDITOR_NOMBRE?.trim() || 'Nexo Crédito';
 
 export const CajaView = ({ onNotify }) => {
   const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0]);
@@ -49,13 +52,16 @@ export const CajaView = ({ onNotify }) => {
   };
 
   const handlePrint = () => {
-    window.print();
+    const limpiar = () => document.body.classList.remove('printing-cash-closing');
+    document.body.classList.add('printing-cash-closing');
+    window.addEventListener('afterprint', limpiar, { once: true });
+    try { window.print(); } catch (error) { limpiar(); throw error; }
   };
 
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs print:hidden">
+      <div className="nc-module-header nc-caja-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs print:hidden">
         <div>
           <div className="flex items-center space-x-2">
             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
@@ -68,7 +74,7 @@ export const CajaView = ({ onNotify }) => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="nc-caja-filters flex items-center space-x-3">
           {/* Fecha Picker */}
           <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
             <Calendar className="w-4 h-4 text-slate-400" />
@@ -175,15 +181,22 @@ export const CajaView = ({ onNotify }) => {
 
       {/* Printable Sheet View */}
       {arqueoData && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 print:border-none print:shadow-none print:p-0">
+        <div className="nc-cash-closing-document bg-white rounded-2xl border border-slate-200 shadow-xs p-6 print:border-none print:shadow-none print:p-0">
           {/* Header en Impresión */}
-          <div className="border-b border-slate-200 pb-4 mb-6">
+          <div className="nc-cash-document-header border-b border-slate-200 pb-4 mb-6">
             <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-black text-slate-900">HOJA DE CIERRE Y ARQUEO DE CAJA</h3>
-                <p className="text-xs text-slate-500">Sistema de Gestión de Préstamos Personales</p>
+              <div className="nc-cash-document-brand flex items-center gap-3">
+                <NexoLogo size={42} />
+                <div>
+                  <strong>{INSTITUCION}</strong>
+                  <span>Gestión financiera y de cartera</span>
+                </div>
               </div>
-              <div className="text-right text-xs text-slate-600">
+              <div className="nc-cash-document-title">
+                <h3 className="text-lg font-black text-slate-900">HOJA DE CIERRE Y ARQUEO DE CAJA</h3>
+                <p className="text-xs text-slate-500">Resumen diario de recaudación</p>
+              </div>
+              <div className="nc-cash-document-reference text-right text-xs text-slate-600">
                 <p><span className="font-semibold">Fecha de Cuadre:</span> {arqueoData.fecha}</p>
                 <p><span className="font-semibold">Cajero / Filtro:</span> {arqueoData.usuarioFiltro}</p>
               </div>
@@ -191,8 +204,8 @@ export const CajaView = ({ onNotify }) => {
           </div>
 
           {/* Desglose Contable */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+          <div className="nc-cash-summary-grid grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div className="nc-cash-summary-card p-4 rounded-xl bg-slate-50 border border-slate-200">
               <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
                 Desglose por Concepto Contable
               </h4>
@@ -220,7 +233,7 @@ export const CajaView = ({ onNotify }) => {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="nc-cash-summary-card p-4 rounded-xl bg-slate-50 border border-slate-200">
               <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
                 Arqueo por Canal / Método de Pago
               </h4>
@@ -253,8 +266,8 @@ export const CajaView = ({ onNotify }) => {
           <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
             Detalle de Recibos del Período ({arqueoData.recibos.length})
           </h4>
-          <div className="overflow-x-auto rounded-xl border border-slate-200 mb-6">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className="nc-cash-table-wrap overflow-x-auto rounded-xl border border-slate-200 mb-6">
+            <table className="nc-cash-receipts-table w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase">
                 <tr>
                   <th className="py-2.5 px-3">Recibo</th>
@@ -293,7 +306,7 @@ export const CajaView = ({ onNotify }) => {
           </div>
 
           {/* Firmas de Arqueo */}
-          <div className="grid grid-cols-2 gap-12 mt-12 pt-6 border-t border-slate-200 text-center text-xs">
+          <div className="nc-cash-signatures grid grid-cols-2 gap-12 mt-12 pt-6 border-t border-slate-200 text-center text-xs">
             <div>
               <div className="border-t border-slate-400 w-48 mx-auto mb-1.5"></div>
               <p className="font-bold text-slate-900">Firma del Cajero(a)</p>

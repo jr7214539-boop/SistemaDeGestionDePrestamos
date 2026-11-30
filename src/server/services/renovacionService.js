@@ -6,8 +6,8 @@ export const renovacionService = {
   /**
    * Consulta los préstamos activos del cliente con sus 3 bases de saldo calculadas
    */
-  getPrestamosParaRenovar(clienteId) {
-    const prestamos = db.prepare(`
+  async getPrestamosParaRenovar(clienteId) {
+    const prestamos = await db.prepare(`
       SELECT p.*,
              c.nombres as cliente_nombres,
              c.apellidos as cliente_apellidos,
@@ -26,8 +26,8 @@ export const renovacionService = {
 
     const hoyStr = new Date().toISOString().split('T')[0];
 
-    return prestamos.map(p => {
-      const cuotas = db.prepare(`
+    return Promise.all(prestamos.map(async (p) => {
+      const cuotas = await db.prepare(`
         SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? ORDER BY numero_cuota ASC
       `).all(p.id);
 
@@ -72,14 +72,14 @@ export const renovacionService = {
           interes_futuro_condonable: Number(interesFuturo.toFixed(2))
         }
       };
-    });
+    }));
   },
 
   /**
    * Procesa la renovación de forma completamente atómica en una única transacción
    */
-  procesarRenovacion(params, usuario = 'admin') {
-    return runInTransaction(() => {
+  async procesarRenovacion(params, usuario = 'admin') {
+    return runInTransaction(async () => {
       const {
         cliente_id,
         prestamos_a_renovar, // Array de { prestamo_id, base_saldo } (Máximo 3)
@@ -93,12 +93,36 @@ export const renovacionService = {
         throw new Error('Solo se pueden renovar hasta un máximo de tres (3) préstamos a la vez.');
       }
 
+      const prestamoIds = prestamos_a_renovar.map((item) => Number(item.prestamo_id));
+      if (prestamoIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+        throw new Error('La selección contiene un préstamo inválido.');
+      }
+      if (new Set(prestamoIds).size !== prestamoIds.length) {
+        throw new Error('No puede seleccionar el mismo préstamo más de una vez.');
+      }
+
+      // Bloqueo determinista: impide renovar o cobrar los mismos préstamos en paralelo.
+      await db.prepare('SELECT pg_advisory_xact_lock(?, ?)').get(91827, Number(cliente_id));
+      await db.prepare(`
+        SELECT id FROM prestamos
+        WHERE id IN (${prestamoIds.map(() => '?').join(',')})
+        ORDER BY id
+        FOR UPDATE
+      `).all(...prestamoIds);
+      await db.prepare(`
+        SELECT id FROM prestamos_cuotas
+        WHERE prestamo_id IN (${prestamoIds.map(() => '?').join(',')})
+        ORDER BY prestamo_id, id
+        FOR UPDATE
+      `).all(...prestamoIds);
+
       // Validar montos de cancelación
       let totalSaldoCancelado = 0;
       const detallesProcesamiento = [];
+      const basesDisponibles = await this.getPrestamosParaRenovar(cliente_id);
 
       for (const item of prestamos_a_renovar) {
-        const p = prestamoService.getById(item.prestamo_id);
+        const p = await prestamoService.getById(item.prestamo_id);
         if (!p || p.estado !== 'Activo') {
           throw new Error(`El préstamo ${item.prestamo_id} no está activo.`);
         }
@@ -106,25 +130,24 @@ export const renovacionService = {
           throw new Error(`El préstamo ${p.numero} no pertenece al cliente seleccionado.`);
         }
 
-        const infoBases = this.getPrestamosParaRenovar(cliente_id).find(x => x.id === p.id);
-        let montoACancelar = 0;
-        let descuento = 0;
-
-        if (item.base_saldo === 'capital_pendiente') {
-          montoACancelar = infoBases.bases_saldo.capital_pendiente;
-          descuento = Math.max(0, infoBases.bases_saldo.balance_general - montoACancelar);
-        } else if (item.base_saldo === 'balance_fecha') {
-          montoACancelar = infoBases.bases_saldo.balance_fecha;
-          descuento = Math.max(0, infoBases.bases_saldo.balance_general - montoACancelar);
-        } else if (item.base_saldo === 'balance_general') {
-          montoACancelar = infoBases.bases_saldo.balance_general;
-          descuento = 0;
-        } else {
+        const infoBases = basesDisponibles.find((x) => x.id === p.id);
+        if (!infoBases) {
+          throw new Error(`No fue posible calcular las bases de saldo del préstamo ${p.numero}.`);
+        }
+        const montosPorBase = {
+          capital_pendiente: infoBases.bases_saldo.capital_pendiente,
+          balance_fecha: infoBases.bases_saldo.balance_fecha,
+          balance_general: infoBases.bases_saldo.balance_general
+        };
+        if (!(item.base_saldo in montosPorBase)) {
           throw new Error(`Base de saldo no válida: ${item.base_saldo}`);
         }
 
-        montoACancelar = Number(montoACancelar.toFixed(2));
-        descuento = Number(descuento.toFixed(2));
+        const montoACancelar = Number(Number(montosPorBase[item.base_saldo]).toFixed(2));
+        const descuento = Number(Math.max(
+          0,
+          infoBases.bases_saldo.balance_general - montoACancelar
+        ).toFixed(2));
         totalSaldoCancelado += montoACancelar;
 
         detallesProcesamiento.push({
@@ -144,7 +167,7 @@ export const renovacionService = {
       }
 
       // 1. Aperturar el nuevo préstamo
-      const prestamoNuevo = prestamoService.crearPrestamo({
+      const prestamoNuevo = await prestamoService.crearPrestamo({
         ...nuevo_prestamo_params,
         cliente_id
       }, usuario);
@@ -153,12 +176,12 @@ export const renovacionService = {
       const desembolsoFinal = Number((prestamoNuevo.desembolso - totalSaldoCancelado).toFixed(2));
 
       // 2. Insertar cabecera de renovación
-      const insertRenovacion = db.prepare(`
+      const insertRenovacion = await db.prepare(`
         INSERT INTO renovaciones (
           cliente_id, prestamo_nuevo_id, fecha, total_saldo_cancelado, desembolso_final, usuario_creacion
         ) VALUES (?, ?, CURRENT_TIMESTAMP, ?, ?, ?)
       `);
-      const resRen = insertRenovacion.run(
+      const resRen = await insertRenovacion.run(
         cliente_id,
         prestamoNuevo.id,
         totalSaldoCancelado,
@@ -170,15 +193,16 @@ export const renovacionService = {
       // 3. Procesar contablemente la cancelación de cada préstamo anterior
       const insertRenovacionDetalle = db.prepare(`
         INSERT INTO renovaciones_detalle (
-          renovacion_id, prestamo_anterior_id, base_saldo, monto_cancelado, descuento, recibo_id
-        ) VALUES (?, ?, ?, ?, ?, ?)
+          renovacion_id, prestamo_anterior_id, base_saldo, monto_cancelado, descuento, recibo_id,
+          usuario_creacion
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
 
       const hoyStr = new Date().toISOString().split('T')[0];
 
       for (const item of detallesProcesamiento) {
         const pAnt = item.prestamo;
-        const cuotasAnt = db.prepare('SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? ORDER BY numero_cuota ASC').all(pAnt.id);
+        const cuotasAnt = await db.prepare('SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? ORDER BY numero_cuota ASC').all(pAnt.id);
 
         let recCap = 0;
         let recInt = 0;
@@ -196,7 +220,7 @@ export const renovacionService = {
           const gasPend = Math.max(0, c.gasto_cierre - (c.gasto_cierre_pagado || 0));
           const morPend = Math.max(0, c.mora_acumulada - (c.mora_pagada || 0));
 
-          let capCobrado = 0;
+          const capCobrado = capPend;
           let intCobrado = 0;
           let segCobrado = 0;
           let gasCobrado = 0;
@@ -204,10 +228,8 @@ export const renovacionService = {
 
           if (item.base_saldo === 'capital_pendiente') {
             // Solo paga capital. Intereses y seguros futuros son condonados.
-            capCobrado = capPend;
           } else if (item.base_saldo === 'balance_fecha') {
             // A la fecha: cuotas <= hoy pagan todo; cuotas futuras pagan solo capital (interés condonado)
-            capCobrado = capPend;
             if (c.fecha_pago <= hoyStr) {
               intCobrado = intPend;
               segCobrado = segPend;
@@ -216,7 +238,6 @@ export const renovacionService = {
             }
           } else {
             // Balance general: se liquida el 100%
-            capCobrado = capPend;
             intCobrado = intPend;
             segCobrado = segPend;
             gasCobrado = gasPend;
@@ -239,7 +260,7 @@ export const renovacionService = {
           });
 
           // Actualizar cuota anterior: se marca Pagada, registrando lo efectivamente cobrado
-          db.prepare(`
+          await db.prepare(`
             UPDATE prestamos_cuotas SET
               capital_pagado = capital_pagado + ?,
               interes_pagado = interes_pagado + ?,
@@ -260,8 +281,8 @@ export const renovacionService = {
         const montoReciboReal = Number((recCap + recInt + recSeg + recGas + recMor).toFixed(2));
 
         // Generar recibo de cancelación consistente
-        const numRecibo = reciboService.generarSiguienteNumero();
-        const resRecibo = db.prepare(`
+        const numRecibo = await reciboService.generarSiguienteNumero();
+        const resRecibo = await db.prepare(`
           INSERT INTO recibos_ingreso (
             numero, prestamo_id, fecha, tipo_pago, monto_recibido,
             total_mora, total_interes, total_seguro, total_gasto_cierre, total_capital,
@@ -289,13 +310,13 @@ export const renovacionService = {
         const reciboId = Number(resRecibo.lastInsertRowid);
 
         // Insertar detalles del recibo
-        const insertDet = db.prepare(`
+        const insertDet = await db.prepare(`
           INSERT INTO recibos_ingreso_detalle (
             recibo_id, cuota_id, mora_aplicada, interes_aplicado, seguro_aplicado, gasto_cierre_aplicado, capital_aplicado
           ) VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
         for (const det of detallesRecibo) {
-          insertDet.run(
+          await insertDet.run(
             reciboId,
             det.cuota_id,
             det.mora_aplicada,
@@ -307,7 +328,7 @@ export const renovacionService = {
         }
 
         // Marcar préstamo anterior como 'Renovado' con balance 0
-        db.prepare(`
+        await db.prepare(`
           UPDATE prestamos SET
             capital_pendiente = 0,
             estado = 'Renovado'
@@ -315,13 +336,14 @@ export const renovacionService = {
         `).run(pAnt.id);
 
         // Guardar detalle de renovación
-        insertRenovacionDetalle.run(
+        await insertRenovacionDetalle.run(
           renovacionId,
           pAnt.id,
           item.base_saldo,
           item.monto_cancelado,
           item.descuento,
-          reciboId
+          reciboId,
+          usuario
         );
       }
 
@@ -338,7 +360,7 @@ export const renovacionService = {
   /**
    * Obtiene el historial de renovaciones
    */
-  getAll({ search = '', limit = 50 } = {}) {
+  async getAll({ search = '', limit = 50 } = {}) {
     let sql = `
       SELECT r.*,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
@@ -361,6 +383,6 @@ export const renovacionService = {
     sql += ' ORDER BY r.id DESC LIMIT ?';
     params.push(limit);
 
-    return db.prepare(sql).all(...params);
+    return await db.prepare(sql).all(...params);
   }
 };

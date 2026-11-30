@@ -1,25 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Calculator, 
-  Receipt, 
-  RefreshCcw, 
-  Layers, 
-  CheckCircle2, 
-  AlertCircle, 
-  Info, 
-  X, 
-  LogOut, 
-  BadgeDollarSign, 
-  ShieldCheck, 
-  Sparkles,
+import {
+  RefreshCcw,
+  CheckCircle2,
+  AlertCircle,
+  Info,
+  X,
+  LogOut,
   ChevronDown,
   KeyRound,
   Camera,
-  User
+  User,
+  Moon,
+  Sun
 } from 'lucide-react';
 import NexoLogo from './components/NexoLogo';
+import SgpIcon from './components/SgpIcon';
+import { normalizeProfilePhoto } from './utils/profileAvatar';
 import { DashboardView } from './views/DashboardView';
 import { ClientesView } from './views/ClientesView';
 import { AperturaPrestamosView } from './views/AperturaPrestamosView';
@@ -46,6 +42,8 @@ export function App() {
       return null;
     }
   });
+  const [isAuthChecking, setIsAuthChecking] = useState(() => Boolean(localStorage.getItem('sgp_auth_token')));
+  const [appTheme, setAppTheme] = useState(() => localStorage.getItem('sgp_theme') || 'light');
 
   const [currentView, setCurrentView] = useState('dashboard');
   const [isTiposModalOpen, setIsTiposModalOpen] = useState(false);
@@ -69,18 +67,47 @@ export function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('sgp_theme') || 'light';
+    setAppTheme(savedTheme);
+  }, [currentUser]);
+
+  useEffect(() => {
+    document.documentElement.style.colorScheme = appTheme;
+    document.documentElement.classList.toggle('sgp-theme-dark', appTheme === 'dark');
+    document.documentElement.classList.toggle('sgp-theme-light', appTheme !== 'dark');
+  }, [appTheme]);
+
+  const toggleAppTheme = () => {
+    setAppTheme((current) => {
+      const next = current === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('sgp_theme', next);
+      return next;
+    });
+  };
+
   // Validar sesión activa en montaje
   useEffect(() => {
-    if (currentUser) {
-      api.getMe().then(res => {
-        if (res.data) {
-          setCurrentUser(res.data);
-          localStorage.setItem('sgp_auth_user', JSON.stringify(res.data));
-        }
-      }).catch(() => {
-        handleLogout();
-      });
+    const token = localStorage.getItem('sgp_auth_token');
+    if (!token) {
+      localStorage.removeItem('sgp_auth_user');
+      setCurrentUser(null);
+      setIsAuthChecking(false);
+      return;
     }
+
+    api.getMe().then(res => {
+      if (res.data) {
+        setCurrentUser(res.data);
+        localStorage.setItem('sgp_auth_user', JSON.stringify(res.data));
+      }
+    }).catch(() => {
+      localStorage.removeItem('sgp_auth_token');
+      localStorage.removeItem('sgp_auth_user');
+      setCurrentUser(null);
+    }).finally(() => {
+      setIsAuthChecking(false);
+    });
   }, []);
 
   const handleLogout = () => {
@@ -88,6 +115,7 @@ export function App() {
     localStorage.removeItem('sgp_auth_token');
     localStorage.removeItem('sgp_auth_user');
     setCurrentUser(null);
+    setIsAuthChecking(false);
     setCurrentView('dashboard');
     setIsUserMenuOpen(false);
     addToast('Sesión cerrada correctamente.', 'info');
@@ -113,18 +141,27 @@ export function App() {
     setToasts(prev => prev.filter(t => t.id !== id));
   };
 
+  if (isAuthChecking) {
+    return (
+      <div className="nc-dashboard-state min-h-screen">
+        <RefreshCcw className="animate-spin" />
+        <p>Restaurando sesión segura…</p>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return <LoginView onLoginSuccess={setCurrentUser} onNotify={addToast} />;
   }
 
   // Lista de navegación según el rol del usuario
   const allNavItems = [
-    { id: 'dashboard', label: 'Resumen', icon: LayoutDashboard, roles: ['Administrador', 'Oficial', 'Cajero'] },
-    { id: 'clientes', label: 'Clientes', icon: Users, roles: ['Administrador', 'Oficial'] },
-    { id: 'apertura', label: 'Préstamos', icon: Calculator, roles: ['Administrador', 'Oficial'] },
-    { id: 'recibos', label: 'Cobranza', icon: Receipt, roles: ['Administrador', 'Cajero'] },
-    { id: 'renovacion', label: 'Renovaciones', icon: RefreshCcw, roles: ['Administrador', 'Oficial'] },
-    { id: 'caja', label: 'Caja', icon: BadgeDollarSign, roles: ['Administrador', 'Cajero'] },
+    { id: 'dashboard', label: 'Resumen', icon: 'dashboard', roles: ['Administrador', 'Oficial', 'Cajero'] },
+    { id: 'clientes', label: 'Clientes', icon: 'clients', roles: ['Administrador', 'Oficial'] },
+    { id: 'apertura', label: 'Préstamos', icon: 'loans', roles: ['Administrador', 'Oficial'] },
+    { id: 'recibos', label: 'Cobranza', icon: 'collections', roles: ['Administrador', 'Cajero'] },
+    { id: 'renovacion', label: 'Renovaciones', icon: 'renewal', roles: ['Administrador', 'Oficial'] },
+    { id: 'caja', label: 'Caja', icon: 'cash', roles: ['Administrador', 'Cajero'] },
   ];
 
   const navItems = allNavItems.filter(item => item.roles.includes(currentUser.rol));
@@ -162,7 +199,7 @@ export function App() {
   };
 
   return (
-    <div className="app-shell min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 selection:bg-indigo-500 selection:text-white">
+    <div className={`app-shell ${appTheme === 'dark' ? 'theme-dark' : 'theme-light'} min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 selection:bg-emerald-700 selection:text-white`}>
       {/* =========================================================================
           BARRA DE NAVEGACIÓN SUPERIOR FLOTANTE CIRCULAR AL TOPE
           (Permanece en el tope superior y no baja con el scroll)
@@ -176,13 +213,13 @@ export function App() {
               onClick={() => setCurrentView('dashboard')} 
               className="flex items-center space-x-3 shrink-0 text-left cursor-pointer group"
             >
-              <NexoLogo size={48} className="shrink-0 drop-shadow-md group-hover:scale-105 transition-transform" />
+              <NexoLogo size={40} className="shrink-0 group-hover:scale-[1.03] transition-transform" />
               <div>
                 <span className="block text-base font-black text-slate-900 tracking-tight leading-none">
                   Nexo Crédito
                 </span>
                 <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 mt-1">
-                  SGP Préstamos
+                  Administración crediticia
                 </span>
               </div>
             </button>
@@ -190,7 +227,6 @@ export function App() {
             {/* Enlaces de Navegación con Píldoras Circulares y Activo Luminoso */}
             <nav className="hidden md:flex items-center space-x-1">
               {navItems.map((item) => {
-                const Icon = item.icon;
                 const isActive = currentView === item.id;
                 return (
                   <button
@@ -199,11 +235,11 @@ export function App() {
                     onClick={() => setCurrentView(item.id)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer ${
                       isActive
-                        ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30'
+                        ? 'nc-nav-active text-white'
                         : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100/70'
                     }`}
                   >
-                    <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <SgpIcon name={item.icon} className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                     <span>{item.label}</span>
                   </button>
                 );
@@ -220,7 +256,7 @@ export function App() {
                   className="hidden lg:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-indigo-600 text-xs font-semibold shadow-xs transition-all cursor-pointer"
                   title="Mantenimiento Auxiliar de Tipos de Préstamo"
                 >
-                  <Layers className="w-3.5 h-3.5 text-indigo-500" />
+                  <SgpIcon name="types" className="w-3.5 h-3.5 text-indigo-500" />
                   <span>Tipos</span>
                 </button>
               )}
@@ -233,31 +269,41 @@ export function App() {
                   className="hidden lg:grid w-8 h-8 place-items-center rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-indigo-600 shadow-xs transition-all cursor-pointer"
                   title="Gestión de Usuarios y Roles (RBAC)"
                 >
-                  <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                  <SgpIcon name="security" className="w-4 h-4 text-indigo-600" />
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={toggleAppTheme}
+                className="nc-app-theme-toggle"
+                aria-label={appTheme === 'dark' ? 'Cambiar a fondo claro' : 'Cambiar a fondo oscuro'}
+                title={appTheme === 'dark' ? 'Cambiar a fondo claro' : 'Cambiar a fondo oscuro'}
+              >
+                {appTheme === 'dark' ? <Sun /> : <Moon />}
+              </button>
 
               {/* Menú de Usuario Desplegable */}
               <div className="relative pl-2 border-l border-slate-200/80" ref={userMenuRef}>
                 <button
                   type="button"
                   onClick={() => setIsUserMenuOpen(prev => !prev)}
-                  className="flex items-center space-x-2 py-1 px-1.5 rounded-2xl hover:bg-slate-100/80 transition-all cursor-pointer group focus:outline-none"
+                  className="nc-user-trigger flex items-center space-x-2 py-1 px-1.5 rounded-2xl hover:bg-slate-100/80 transition-all cursor-pointer group focus:outline-none"
                   aria-expanded={isUserMenuOpen}
                   aria-haspopup="true"
                   title="Opciones de cuenta y perfil"
                 >
                   {/* Avatar con foto o iniciales */}
                   <div className="relative">
-                    {currentUser.foto ? (
+                    {normalizeProfilePhoto(currentUser.foto) ? (
                       <img 
-                        src={currentUser.foto} 
+                        src={normalizeProfilePhoto(currentUser.foto)} 
                         alt={currentUser.nombre} 
-                        className="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500/30 group-hover:ring-indigo-500 transition-all shadow-xs"
+                        className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-300/40 group-hover:ring-emerald-300 transition-all shadow-xs"
                       />
                     ) : (
                       <div 
-                        className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-extrabold text-xs flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform"
+                        className="w-8 h-8 rounded-full bg-emerald-800 text-white font-extrabold text-xs flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform"
                       >
                         {initials}
                       </div>
@@ -267,7 +313,7 @@ export function App() {
 
                   {/* Nombre y Rol */}
                   <div className="hidden xl:block text-left text-xs leading-tight">
-                    <p className="font-bold text-slate-900 leading-none truncate max-w-36 group-hover:text-indigo-600 transition-colors">
+                    <p className="font-bold text-slate-900 leading-none truncate max-w-36 group-hover:text-emerald-200 transition-colors">
                       {currentUser.nombre}
                     </p>
                     <p className="text-[10px] text-slate-400 font-semibold mt-0.5 capitalize">
@@ -275,23 +321,23 @@ export function App() {
                     </p>
                   </div>
 
-                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 ${isUserMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 ${isUserMenuOpen ? 'rotate-180 text-emerald-200' : ''}`} />
                 </button>
 
                 {/* Dropdown Flotante Futurista */}
                 {isUserMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-72 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-2xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div className="nc-user-menu absolute right-0 top-full mt-2 w-72 bg-[#fffdf9] rounded-2xl shadow-2xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                     {/* Tarjeta de Encabezado de Usuario */}
-                    <div className="px-4 py-3 border-b border-slate-100 bg-gradient-to-br from-indigo-50/50 via-slate-50/50 to-transparent">
+                    <div className="px-4 py-3 border-b border-slate-100 bg-[#f5f3ed]">
                       <div className="flex items-center space-x-3">
-                        {currentUser.foto ? (
+                        {normalizeProfilePhoto(currentUser.foto) ? (
                           <img 
-                            src={currentUser.foto} 
+                            src={normalizeProfilePhoto(currentUser.foto)} 
                             alt={currentUser.nombre} 
-                            className="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-500/40 shadow-sm"
+                            className="w-11 h-11 rounded-full object-cover ring-2 ring-emerald-700/30 shadow-sm"
                           />
                         ) : (
-                          <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-indigo-600 to-blue-600 text-white font-black text-sm flex items-center justify-center shadow-sm">
+                          <div className="w-11 h-11 rounded-full bg-emerald-800 text-white font-black text-sm flex items-center justify-center shadow-sm">
                             {initials}
                           </div>
                         )}
@@ -302,7 +348,7 @@ export function App() {
                           <p className="text-[11px] font-medium text-slate-500 truncate">
                             @{currentUser.usuario}
                           </p>
-                          <span className="inline-flex items-center px-2 py-0.5 mt-1 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                          <span className="inline-flex items-center px-2 py-0.5 mt-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
                             {currentUser.rol}
                           </span>
                         </div>
@@ -317,9 +363,9 @@ export function App() {
                           setIsUserMenuOpen(false);
                           setIsPerfilModalOpen(true);
                         }}
-                        className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/70 transition-all cursor-pointer group"
+                        className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-700 hover:text-emerald-800 hover:bg-emerald-50/70 transition-all cursor-pointer group"
                       >
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-indigo-100 text-slate-500 group-hover:text-indigo-600 grid place-items-center transition-colors">
+                        <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-emerald-100 text-slate-500 group-hover:text-emerald-800 grid place-items-center transition-colors">
                           <User className="w-3.5 h-3.5" />
                         </div>
                         <div>
@@ -400,7 +446,7 @@ export function App() {
                   onClick={() => setCurrentView(item.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
                     isActive 
-                      ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xs' 
+                      ? 'nc-nav-active text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -479,12 +525,12 @@ export function App() {
                 ? 'bg-slate-900/90 text-white border-slate-700/80 shadow-emerald-500/10'
                 : t.type === 'error'
                 ? 'bg-rose-950/90 text-rose-100 border-rose-800/80 shadow-rose-500/10'
-                : 'bg-indigo-950/90 text-indigo-100 border-indigo-800/80 shadow-indigo-500/10'
+                : 'bg-emerald-950/95 text-emerald-50 border-emerald-800/80 shadow-emerald-500/10'
             }`}
           >
             {t.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
             {t.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />}
-            {t.type === 'info' && <Info className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />}
+            {t.type === 'info' && <Info className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
             <div className="flex-1 text-xs leading-relaxed font-medium">{t.message}</div>
             <button
               type="button"

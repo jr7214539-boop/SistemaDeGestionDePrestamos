@@ -38,13 +38,13 @@ export function validarDocumento(tipoId, numero) {
       formateado: formatRNC(digitsOnly)
     };
   } else if (id === 3) { // Pasaporte
-    const passportRegex = /^[A-Za-z0-9]{6,15}$/;
+    const passportRegex = /^(?=.*[A-Za-z0-9])[A-Za-z0-9-]{6,30}$/;
     if (!passportRegex.test(cleanNum.replace(/\s/g, ''))) {
-      return { valido: false, error: 'El Pasaporte debe tener entre 6 y 15 caracteres alfanuméricos.' };
+      return { valido: false, error: 'El Pasaporte debe tener entre 6 y 30 caracteres; se permiten letras, números y guiones.' };
     }
     return { 
       valido: true, 
-      formateado: cleanNum.toUpperCase() 
+      formateado: cleanNum.toUpperCase().replace(/-+/g, '-')
     };
   }
 

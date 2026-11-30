@@ -1,40 +1,69 @@
-import path from 'node:path';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import pg from 'pg';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const testDbPath = path.resolve(__dirname, '../database/prestamos_test.sqlite');
+dotenv.config({ path: '.env.local' });
+dotenv.config();
 
-// Configurar entorno para base de datos aislada de pruebas
-process.env.DB_PATH = testDbPath;
+const { Client } = pg;
+const testDatabase = process.env.PGTESTDATABASE || 'sistema_gestion_prestamos_test';
 
-console.log(`[TEST RUNNER] Ejecutando pruebas en base de datos aislada: ${testDbPath}\n`);
+if (!/^[a-z_][a-z0-9_]*$/i.test(testDatabase)) {
+  throw new Error('PGTESTDATABASE contiene un nombre no válido.');
+}
+
+const adminConfig = {
+  host: process.env.PGHOST || 'localhost',
+  port: Number(process.env.PGPORT || 5432),
+  user: process.env.PGUSER || 'postgres',
+  password: process.env.PGPASSWORD,
+  database: process.env.PGADMIN_DATABASE || 'postgres',
+  ssl: process.env.PGSSLMODE === 'require'
+    ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== 'false' }
+    : false
+};
+
+async function recreateTestDatabase() {
+  const client = new Client(adminConfig);
+  await client.connect();
+  try {
+    await client.query(
+      'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
+      [testDatabase]
+    );
+    await client.query(`DROP DATABASE IF EXISTS "${testDatabase}"`);
+    await client.query(`CREATE DATABASE "${testDatabase}"`);
+  } finally {
+    await client.end();
+  }
+}
+
+async function dropTestDatabase() {
+  const client = new Client(adminConfig);
+  await client.connect();
+  try {
+    await client.query(
+      'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
+      [testDatabase]
+    );
+    await client.query(`DROP DATABASE IF EXISTS "${testDatabase}"`);
+  } finally {
+    await client.end();
+  }
+}
+
+console.log(`[TEST RUNNER] Preparando base PostgreSQL aislada: ${testDatabase}\n`);
+await recreateTestDatabase();
+process.env.PGDATABASE = testDatabase;
+delete process.env.DATABASE_URL;
 
 try {
   await import('./verify_all_phases.js');
 } finally {
   try {
     const { closeDatabase } = await import('../src/server/db/database.js');
-    closeDatabase();
-  } catch (e) {
-    // Si ya fue cerrada
-  }
-
-  // Limpiar archivos temporales de prueba
-  try {
-    const filesToClean = [
-      testDbPath,
-      `${testDbPath}-wal`,
-      `${testDbPath}-shm`
-    ];
-    for (const f of filesToClean) {
-      if (fs.existsSync(f)) {
-        fs.unlinkSync(f);
-      }
-    }
-    console.log('\n[TEST RUNNER] Base de datos de prueba limpiada exitosamente.');
-  } catch (cleanErr) {
-    console.warn('\n[TEST RUNNER] Advertencia al limpiar archivo temporal:', cleanErr.message);
+    await closeDatabase();
+  } finally {
+    await dropTestDatabase();
+    console.log('\n[TEST RUNNER] Base PostgreSQL de prueba eliminada exitosamente.');
   }
 }

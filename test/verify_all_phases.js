@@ -8,6 +8,7 @@ import { authService } from '../src/server/services/authService.js';
 import { cajaService } from '../src/server/services/cajaService.js';
 import { calcularTasaPeriodo, calcularSiguienteFecha, generarTablaAmortizacion } from '../src/server/utils/calculations.js';
 import { validarDocumento, formatCedula, formatRNC } from '../src/server/utils/validators.js';
+import request from 'supertest';
 
 console.log('================================================================');
 console.log('      BATERÍA DE PRUEBAS DEL SISTEMA DE GESTIÓN DE PRÉSTAMOS     ');
@@ -28,11 +29,11 @@ function assert(condition, message) {
 }
 
 // Inicializar BD limpia
-initDatabase(true);
+await initDatabase(true);
 
 console.log('--- FASE 1: ARQUITECTURA BASE Y MODELO RELACIONAL ---');
 {
-  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(t => t.name);
+  const tables = (await db.prepare("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public'").all()).map(t => t.name);
   const requiredTables = [
     'tipos_documento', 'nacionalidades', 'tipos_prestamo', 'tipos_plazo', 'tipos_amortizacion',
     'clientes', 'clientes_telefonos', 'clientes_garantes', 'clientes_familiares', 'clientes_laborales',
@@ -52,14 +53,14 @@ console.log('\n--- FASE 2: MÓDULO 1 (CLIENTES Y GARANTES) Y MÓDULO AUXILIAR --
   assert(validarDocumento(1, '12345').valido === false, 'Rechazo de documento inválido');
 
   // 2. Módulo Auxiliar: Tipos de Préstamo
-  const tipoNuevo = tipoPrestamoService.create({
+  const tipoNuevo = await tipoPrestamoService.create({
     nombre: 'Préstamo Estudiantil',
     descripcion: 'Para pago de matrícula universitaria'
   });
   assert(tipoNuevo.id > 0 && tipoNuevo.nombre === 'Préstamo Estudiantil', 'Mantenimiento Auxiliar: Creación de nuevo tipo de préstamo');
 
   // 3. Crear Cliente A con Garante B (nuevo)
-  const nuevoClienteA = clienteService.save({
+  const nuevoClienteA = await clienteService.save({
     tipo_documento_id: 1,
     numero_documento: '402-1112233-4',
     nombres: 'Alejandro',
@@ -70,6 +71,10 @@ console.log('\n--- FASE 2: MÓDULO 1 (CLIENTES Y GARANTES) Y MÓDULO AUXILIAR --
     correo: 'alejandro.soto@test.com',
     direccion: 'Calle Independencia #44, San Cristóbal',
     referencia_direccion: 'Frente al parque',
+    latitud: 18.416667,
+    longitud: -70.105556,
+    precision_ubicacion: 8.5,
+    fecha_ubicacion: '2026-11-27T12:00:00-04:00',
     limite_credito: 150000,
     clasificacion: 'Excelente',
     telefonos: [{ tipo: 'celular', numero: '809-555-8811', principal: 1 }],
@@ -101,20 +106,31 @@ console.log('\n--- FASE 2: MÓDULO 1 (CLIENTES Y GARANTES) Y MÓDULO AUXILIAR --
   });
 
   assert(nuevoClienteA.id > 0, 'Registro de Cliente A con datos completos y 3 referencias');
+  assert(
+    nuevoClienteA.latitud === 18.416667 && nuevoClienteA.longitud === -70.105556,
+    'Geolocalización residencial persistida con latitud y longitud válidas'
+  );
+  let errorGeolocalizacion = false;
+  try {
+    await clienteService.save({ latitud: 91, longitud: -70 });
+  } catch (err) {
+    errorGeolocalizacion = true;
+  }
+  assert(errorGeolocalizacion, 'Validación del servidor rechaza coordenadas fuera de rango');
   assert(nuevoClienteA.id_garante > 0, 'Creación y vinculación automática del Garante B como registro de persona');
 
   // 4. Búsqueda Automática del Garante:
-  const garanteExistente = clienteService.findByDocumento('402-9998877-6');
+  const garanteExistente = await clienteService.findByDocumento('402-9998877-6');
   assert(garanteExistente !== null && garanteExistente.nombres === 'Beatriz Elena', 'Búsqueda del Garante por documento encuentra registro existente');
 
   // 5. Búsqueda Inversa: Si el Garante B viene a solicitar préstamo como Cliente
-  const clienteInverso = clienteService.findByDocumento('402-9998877-6');
+  const clienteInverso = await clienteService.findByDocumento('402-9998877-6');
   assert(clienteInverso.id === nuevoClienteA.id_garante, 'Búsqueda inversa: el garante anterior ya existe como persona y reutiliza sus datos sin duplicación');
 
   // 6. Validación: No ser su propio garante
   let errorPropioGarante = false;
   try {
-    clienteService.save({
+    await clienteService.save({
       tipo_documento_id: 1,
       numero_documento: '402-5554433-2',
       nombres: 'Carlos',
@@ -180,7 +196,7 @@ console.log('\n--- FASE 3: MÓDULO 2 (APERTURA DE PRÉSTAMOS Y MOTOR DE AMORTIZA
   assert(simIns.cuotas[0].capital < simIns.cuotas[11].capital, 'Capital creciente a lo largo del tiempo');
 
   // 3. Saldo Fijo (en apertura solo cuota 1 en BD)
-  const prestamoFijo = prestamoService.crearPrestamo({
+  const prestamoFijo = await prestamoService.crearPrestamo({
     cliente_id: 1,
     tipo_prestamo_id: 1,
     monto: 20000,
@@ -198,7 +214,7 @@ console.log('\n--- FASE 3: MÓDULO 2 (APERTURA DE PRÉSTAMOS Y MOTOR DE AMORTIZA
     fecha_primer_pago: '2026-08-08'
   });
 
-  const cuotasGuardadas = db.prepare('SELECT count(*) as total FROM prestamos_cuotas WHERE prestamo_id = ?').get(prestamoFijo.id);
+  const cuotasGuardadas = await db.prepare('SELECT count(*) as total FROM prestamos_cuotas WHERE prestamo_id = ?').get(prestamoFijo.id);
   assert(cuotasGuardadas.total === 1, 'Saldo Fijo: Solo genera la primera cuota en la base de datos al aperturar');
 
   // 4. Filtro diario excluyendo sábados y domingos
@@ -208,7 +224,7 @@ console.log('\n--- FASE 3: MÓDULO 2 (APERTURA DE PRÉSTAMOS Y MOTOR DE AMORTIZA
   // 5. Validación de límite de crédito
   let errorLimite = false;
   try {
-    prestamoService.crearPrestamo({
+    await prestamoService.crearPrestamo({
       cliente_id: 1, // Limite: 250,000
       tipo_prestamo_id: 1,
       monto: 900000, // Supera con creces el límite
@@ -234,7 +250,7 @@ console.log('\n--- FASE 3: MÓDULO 2 (APERTURA DE PRÉSTAMOS Y MOTOR DE AMORTIZA
 console.log('\n--- FASE 4: MÓDULO 3 (RECIBOS DE INGRESO Y COBRANZA) ---');
 {
   // 1. Aperturar préstamo para pruebas de cobro con gasto de cierre financiado
-  const pPrueba = prestamoService.crearPrestamo({
+  const pPrueba = await prestamoService.crearPrestamo({
     cliente_id: 2,
     tipo_prestamo_id: 1,
     monto: 24000,
@@ -260,7 +276,7 @@ console.log('\n--- FASE 4: MÓDULO 3 (RECIBOS DE INGRESO Y COBRANZA) ---');
   // 3. Gasto de Cierre: 50 (se cobra completo antes de Interés)
   // 4. Interés: 18.50 (remanente de los 500)
   // 5. Capital: 0
-  const recibo1 = reciboService.aplicarPago({
+  const recibo1 = await reciboService.aplicarPago({
     prestamo_id: pPrueba.id,
     tipo_pago: 'normal',
     monto_recibido: 500,
@@ -276,7 +292,7 @@ console.log('\n--- FASE 4: MÓDULO 3 (RECIBOS DE INGRESO Y COBRANZA) ---');
   assert(recibo1.total_capital === 0, 'Prelación 5: Capital en último orden ($0)');
 
   // 2. Abono a Capital
-  const pAbono = prestamoService.crearPrestamo({
+  const pAbono = await prestamoService.crearPrestamo({
     cliente_id: 2,
     tipo_prestamo_id: 1,
     monto: 40000,
@@ -294,7 +310,7 @@ console.log('\n--- FASE 4: MÓDULO 3 (RECIBOS DE INGRESO Y COBRANZA) ---');
     fecha_primer_pago: '2026-12-01'
   });
 
-  const reciboAbono = reciboService.aplicarPago({
+  const reciboAbono = await reciboService.aplicarPago({
     prestamo_id: pAbono.id,
     tipo_pago: 'abono_capital',
     monto_recibido: 10000,
@@ -304,15 +320,15 @@ console.log('\n--- FASE 4: MÓDULO 3 (RECIBOS DE INGRESO Y COBRANZA) ---');
   });
 
   assert(reciboAbono.total_capital === 10000, 'Abono a capital aplica directamente al capital insoluto');
-  const prestamoPostAbono = prestamoService.getById(pAbono.id);
+  const prestamoPostAbono = await prestamoService.getById(pAbono.id);
   assert(prestamoPostAbono.capital_pendiente === 30000, 'Capital pendiente reducido exactamente en el monto del abono (40,000 - 10,000 = 30,000)');
 
   // 3. Validación: No abono si hay mora
   // Forzar mora en una cuota
-  db.prepare("UPDATE prestamos_cuotas SET fecha_pago = '2025-01-01', mora_acumulada = 500 WHERE id = ?").run(pPrueba.cuotas[0].id);
+  await db.prepare("UPDATE prestamos_cuotas SET fecha_pago = '2025-01-01', mora_acumulada = 500 WHERE id = ?").run(pPrueba.cuotas[0].id);
   let errorAbonoConMora = false;
   try {
-    reciboService.aplicarPago({
+    await reciboService.aplicarPago({
       prestamo_id: pPrueba.id,
       tipo_pago: 'abono_capital',
       monto_recibido: 5000
@@ -326,7 +342,7 @@ console.log('\n--- FASE 4: MÓDULO 3 (RECIBOS DE INGRESO Y COBRANZA) ---');
 console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
 {
   // Crear un cliente con 2 préstamos activos para renovar
-  const cliRenov = clienteService.save({
+  const cliRenov = await clienteService.save({
     tipo_documento_id: 1,
     numero_documento: '001-8889900-1',
     nombres: 'Julio César',
@@ -345,7 +361,7 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
     ]
   });
 
-  const pActivo1 = prestamoService.crearPrestamo({
+  const pActivo1 = await prestamoService.crearPrestamo({
     cliente_id: cliRenov.id,
     tipo_prestamo_id: 1,
     monto: 20000,
@@ -363,7 +379,7 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
     fecha_primer_pago: '2026-10-01'
   });
 
-  const pActivo2 = prestamoService.crearPrestamo({
+  const pActivo2 = await prestamoService.crearPrestamo({
     cliente_id: cliRenov.id,
     tipo_prestamo_id: 1,
     monto: 30000,
@@ -382,7 +398,7 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
   });
 
   // Consultar préstamos candidatos con las 3 bases de saldo calculadas
-  const candidatos = renovacionService.getPrestamosParaRenovar(cliRenov.id);
+  const candidatos = await renovacionService.getPrestamosParaRenovar(cliRenov.id);
   assert(candidatos.length >= 2, 'Módulo 4: Consulta préstamos activos disponibles para renovar');
   assert(candidatos[0].bases_saldo.capital_pendiente !== undefined, 'Calcula base: Capital pendiente');
   assert(candidatos[0].bases_saldo.balance_fecha !== undefined, 'Calcula base: Balance a la fecha');
@@ -392,7 +408,7 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
   const sumaCancelacion = pActivo1.capital_pendiente + pActivo2.capital_pendiente;
   const montoNuevo = 80000;
 
-  const resultadoRenovacion = renovacionService.procesarRenovacion({
+  const resultadoRenovacion = await renovacionService.procesarRenovacion({
     cliente_id: cliRenov.id,
     prestamos_a_renovar: [
       { prestamo_id: pActivo1.id, base_saldo: 'capital_pendiente' },
@@ -419,13 +435,13 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
   assert(resultadoRenovacion.renovacion_id > 0, 'Transacción Atómica de Renovación ejecutada con éxito');
   
   // Verificar cambio de estado de préstamos anteriores a 'Renovado'
-  const p1Estado = db.prepare('SELECT estado, capital_pendiente FROM prestamos WHERE id = ?').get(pActivo1.id);
-  const p2Estado = db.prepare('SELECT estado, capital_pendiente FROM prestamos WHERE id = ?').get(pActivo2.id);
+  const p1Estado = await db.prepare('SELECT estado, capital_pendiente FROM prestamos WHERE id = ?').get(pActivo1.id);
+  const p2Estado = await db.prepare('SELECT estado, capital_pendiente FROM prestamos WHERE id = ?').get(pActivo2.id);
   assert(p1Estado.estado === 'Renovado' && p1Estado.capital_pendiente === 0, 'Préstamo 1 anterior pasa a estado Renovado con saldo $0.00');
   assert(p2Estado.estado === 'Renovado' && p2Estado.capital_pendiente === 0, 'Préstamo 2 anterior pasa a estado Renovado con saldo $0.00');
 
   // Verificar nuevo préstamo aperturado
-  const pNuevo = db.prepare('SELECT * FROM prestamos WHERE id = ?').get(resultadoRenovacion.prestamo_nuevo.id);
+  const pNuevo = await db.prepare('SELECT * FROM prestamos WHERE id = ?').get(resultadoRenovacion.prestamo_nuevo.id);
   assert(pNuevo.estado === 'Activo' && pNuevo.monto === 80000, 'Nuevo préstamo aperturado con estado Activo y cronograma vinculado');
 
   // Verificar desembolso neto final = Desembolso nuevo (80,000 - 1,000 = 79,000) - Suma saldos (50,000) = 29,000
@@ -436,36 +452,135 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
 console.log('\n--- FASE 6: AUTENTICACIÓN, CONTROL DE ROLES (RBAC) Y CAJA ---');
 {
   // 1. Login exitoso con credenciales válidas
-  const loginAdmin = authService.login('admin', 'admin123');
+  const loginAdmin = await authService.login('admin', 'admin123');
   assert(loginAdmin.token && loginAdmin.user.rol === 'Administrador', 'Autenticación: Login exitoso para Administrador');
 
-  const loginOficial = authService.login('oficial', 'oficial123');
+  const loginOficial = await authService.login('oficial', 'oficial123');
   assert(loginOficial.token && loginOficial.user.rol === 'Oficial', 'Autenticación: Login exitoso para Oficial de Crédito');
 
-  const loginCajero = authService.login('cajero', 'cajero123');
+  const loginCajero = await authService.login('cajero', 'cajero123');
   assert(loginCajero.token && loginCajero.user.rol === 'Cajero', 'Autenticación: Login exitoso para Cajero');
 
   // 2. Rechazo de credenciales incorrectas
   let errorLogin = false;
   try {
-    authService.login('admin', 'clave_falsa_999');
+    await authService.login('admin', 'clave_falsa_999');
   } catch (e) {
     errorLogin = true;
   }
   assert(errorLogin === true, 'Seguridad: Rechazo de inicio de sesión con contraseña inválida');
 
   // 3. Verificación de token de sesión
-  const userVerificado = authService.verifyToken(loginAdmin.token);
-  assert(userVerificado && userVerificado.usuario === 'admin', 'Seguridad: Token verificado correctamente en memoria');
+  const userVerificado = await authService.verifyToken(loginAdmin.token);
+  assert(userVerificado && userVerificado.usuario === 'admin', 'Seguridad: Token persistente verificado correctamente');
 
   // 4. Invalidación de sesión (Logout)
-  authService.logout(loginAdmin.token);
-  const userPostLogout = authService.verifyToken(loginAdmin.token);
+  await authService.logout(loginAdmin.token);
+  const userPostLogout = await authService.verifyToken(loginAdmin.token);
   assert(userPostLogout === null, 'Seguridad: Token invalidado tras logout exitoso');
 
   // 5. Arqueo de caja
-  const arqueoHoy = cajaService.getArqueo({});
+  const arqueoHoy = await cajaService.getArqueo({});
   assert(arqueoHoy && Array.isArray(arqueoHoy.recibos) && arqueoHoy.totalRecaudado !== undefined, 'Módulo Caja: Arqueo y cierre diario consultado con éxito');
+}
+
+console.log('\n--- FASE 7: ENDURECIMIENTO DE PRODUCCIÓN Y CONCURRENCIA ---');
+{
+  const { app } = await import('../src/server/index.js');
+  const migration = await db.prepare("SELECT nombre FROM schema_migrations WHERE nombre = '001_production_hardening.sql'").get();
+  assert(Boolean(migration), 'Migración versionada de endurecimiento aplicada');
+
+  const auditColumns = await db.prepare(`
+    SELECT table_name, column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name IN ('prestamos_cuotas', 'recibos_ingreso_detalle', 'renovaciones_detalle')
+      AND column_name IN ('usuario_creacion', 'fecha_creacion')
+  `).all();
+  assert(auditColumns.length === 6, 'Tablas de detalle incluyen usuario y fecha de auditoría');
+
+  let weakPasswordRejected = false;
+  try {
+    await authService.create({ nombre: 'Usuario Débil', usuario: 'debil', password: '123456', rol: 'Cajero' });
+  } catch (error) {
+    weakPasswordRejected = true;
+  }
+  assert(weakPasswordRejected, 'Seguridad: rechaza contraseñas débiles al crear usuarios');
+
+  const sessionA = await authService.login('admin', 'admin123');
+  const sessionB = await authService.login('admin', 'admin123');
+  const cajeroSession = await authService.login('cajero', 'cajero123');
+  const oficialSession = await authService.login('oficial', 'oficial123');
+
+  const cajeroClientes = await request(app)
+    .get('/api/clientes')
+    .set('Authorization', `Bearer ${cajeroSession.token}`);
+  assert(cajeroClientes.status === 403, 'RBAC HTTP: el Cajero no puede consultar expedientes de clientes');
+
+  const oficialRecibos = await request(app)
+    .get('/api/recibos')
+    .set('Authorization', `Bearer ${oficialSession.token}`);
+  assert(oficialRecibos.status === 403, 'RBAC HTTP: el Oficial no puede consultar recibos de Caja');
+
+  const cajeroPrestamos = await request(app)
+    .get('/api/prestamos?limit=1')
+    .set('Authorization', `Bearer ${cajeroSession.token}`);
+  assert(cajeroPrestamos.status === 200, 'RBAC HTTP: el Cajero conserva acceso a préstamos para cobrar');
+
+  await authService.cambiarPassword(sessionA.user.id, 'admin123', 'AdminSeguro2026', sessionA.token);
+  assert(await authService.verifyToken(sessionA.token), 'Cambio de contraseña conserva la sesión actual');
+  assert(await authService.verifyToken(sessionB.token) === null, 'Cambio de contraseña invalida las demás sesiones');
+
+  const resetResponse = await request(app)
+    .post('/api/database/seed')
+    .set('Authorization', `Bearer ${sessionA.token}`)
+    .send({ confirmacion: 'REINICIAR BASE DE DATOS' });
+  assert(resetResponse.status === 404, 'Producción segura: el reinicio de base queda deshabilitado por defecto');
+
+  const activeCandidates = await db.prepare("SELECT id FROM prestamos WHERE estado = 'Activo' ORDER BY id DESC").all();
+  let eligibleLoan = null;
+  for (const candidate of activeCandidates) {
+    const detail = await prestamoService.getById(candidate.id);
+    if (detail?.capital_pendiente > 10 && detail.mora_pendiente <= 0
+      && detail.cuotas.some((cuota) => cuota.estado !== 'Pagada')) {
+      eligibleLoan = detail;
+      break;
+    }
+  }
+  assert(Boolean(eligibleLoan), 'Prueba de concurrencia encuentra un préstamo activo elegible');
+  const loan = { id: eligibleLoan.id };
+  const idempotencyKey = 'test-idempotencia-recibo-0007';
+  const paymentData = {
+    prestamo_id: loan.id,
+    tipo_pago: 'abono_capital',
+    monto_recibido: 1,
+    idempotency_key: idempotencyKey
+  };
+  const firstReceipt = await reciboService.aplicarPago(paymentData, 'admin');
+  const repeatedReceipt = await reciboService.aplicarPago(paymentData, 'admin');
+  assert(firstReceipt.id === repeatedReceipt.id, 'Idempotencia: un reintento devuelve el mismo recibo');
+  const receiptCount = await db.prepare('SELECT COUNT(*) AS total FROM recibos_ingreso WHERE idempotency_key = ?').get(idempotencyKey);
+  assert(receiptCount.total === 1, 'Idempotencia: el reintento no duplica el cobro');
+
+  const updatedLoan = await prestamoService.getById(loan.id);
+  const concurrentResults = await Promise.allSettled([
+    reciboService.aplicarPago({
+      prestamo_id: loan.id,
+      tipo_pago: 'abono_capital',
+      monto_recibido: updatedLoan.capital_pendiente,
+      idempotency_key: 'test-concurrencia-a-0007'
+    }, 'admin'),
+    reciboService.aplicarPago({
+      prestamo_id: loan.id,
+      tipo_pago: 'abono_capital',
+      monto_recibido: updatedLoan.capital_pendiente,
+      idempotency_key: 'test-concurrencia-b-0007'
+    }, 'admin')
+  ]);
+  assert(concurrentResults.filter((result) => result.status === 'fulfilled').length === 1,
+    'Concurrencia: solo un abono puede consumir el mismo capital disponible');
+  const loanAfterConcurrency = await prestamoService.getById(loan.id);
+  assert(loanAfterConcurrency.capital_pendiente >= 0, 'Concurrencia: el capital nunca queda negativo');
 }
 
 console.log('\n================================================================');

@@ -16,6 +16,7 @@ import {
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { ReciboModal } from '../components/ReciboModal';
+import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 
 export const ReciboIngresosView = ({ onNotify }) => {
   const [prestamoSeleccionado, setPrestamoSeleccionado] = useState(null);
@@ -110,6 +111,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
     setIsApplyingPayment(true);
     try {
       const res = await api.aplicarPago({
+        idempotency_key: crypto.randomUUID(),
         prestamo_id: prestamoSeleccionado.id,
         tipo_pago: tipoPago,
         monto_recibido: monto,
@@ -172,7 +174,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center space-x-2">
             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
@@ -255,7 +257,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
               onClick={() => setActiveTab('cobro')}
               className={`px-4 py-2 border-b-2 transition-all flex items-center space-x-1.5 ${
                 activeTab === 'cobro'
-                  ? 'border-indigo-600 text-indigo-700 font-bold'
+                  ? 'border-emerald-700 text-indigo-700 font-bold'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
@@ -267,7 +269,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
               onClick={() => setActiveTab('cuotas')}
               className={`px-4 py-2 border-b-2 transition-all flex items-center space-x-1.5 ${
                 activeTab === 'cuotas'
-                  ? 'border-indigo-600 text-indigo-700 font-bold'
+                  ? 'border-emerald-700 text-indigo-700 font-bold'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
@@ -279,7 +281,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
               onClick={() => setActiveTab('historial')}
               className={`px-4 py-2 border-b-2 transition-all flex items-center space-x-1.5 ${
                 activeTab === 'historial'
-                  ? 'border-indigo-600 text-indigo-700 font-bold'
+                  ? 'border-emerald-700 text-indigo-700 font-bold'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
@@ -300,15 +302,15 @@ export const ReciboIngresosView = ({ onNotify }) => {
                   {/* Normal */}
                   <div
                     onClick={() => handleCambiarTipoPago('normal')}
-                    className={`cursor-pointer p-4 rounded-xl border transition-all ${
+                    className={`nc-payment-option cursor-pointer p-4 rounded-xl border transition-all ${
                       tipoPago === 'normal'
-                        ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-500/20 shadow-xs'
+                        ? 'is-selected border-emerald-700 bg-emerald-50/60 ring-2 ring-emerald-600/15 shadow-xs'
                         : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs text-slate-900">Pago Normal</span>
-                      {tipoPago === 'normal' && <Check className="w-4 h-4 text-indigo-600" />}
+                      {tipoPago === 'normal' && <Check className="w-4 h-4 text-emerald-700" />}
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1">
                       Abona a cuotas más antiguas. Cascada: Seguro → Mora → Interés → Capital.
@@ -318,15 +320,15 @@ export const ReciboIngresosView = ({ onNotify }) => {
                   {/* Abono a Capital */}
                   <div
                     onClick={() => handleCambiarTipoPago('abono_capital')}
-                    className={`cursor-pointer p-4 rounded-xl border transition-all ${
+                    className={`nc-payment-option cursor-pointer p-4 rounded-xl border transition-all ${
                       tipoPago === 'abono_capital'
-                        ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-500/20 shadow-xs'
+                        ? 'is-selected border-emerald-700 bg-emerald-50/60 ring-2 ring-emerald-600/15 shadow-xs'
                         : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs text-slate-900">Abono a Capital</span>
-                      {tipoPago === 'abono_capital' && <Check className="w-4 h-4 text-indigo-600" />}
+                      {tipoPago === 'abono_capital' && <Check className="w-4 h-4 text-emerald-700" />}
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1">
                       Reduce el capital pendiente y recalcula los intereses de cuotas futuras no vencidas.
@@ -336,15 +338,15 @@ export const ReciboIngresosView = ({ onNotify }) => {
                   {/* Solo Mora */}
                   <div
                     onClick={() => handleCambiarTipoPago('solo_mora')}
-                    className={`cursor-pointer p-4 rounded-xl border transition-all ${
+                    className={`nc-payment-option cursor-pointer p-4 rounded-xl border transition-all ${
                       tipoPago === 'solo_mora'
-                        ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-500/20 shadow-xs'
+                        ? 'is-selected border-emerald-700 bg-emerald-50/60 ring-2 ring-emerald-600/15 shadow-xs'
                         : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs text-slate-900">Gestión de Mora</span>
-                      {tipoPago === 'solo_mora' && <Check className="w-4 h-4 text-indigo-600" />}
+                      {tipoPago === 'solo_mora' && <Check className="w-4 h-4 text-emerald-700" />}
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1">
                       Afecta exclusivamente la mora acumulada por atraso sin tocar cuota corriente.
@@ -399,6 +401,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
                     <input
                       type="number"
+                      onKeyDown={preventInvalidPositiveNumberKey}
                       step="0.01"
                       min="1"
                       required
@@ -553,7 +556,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
           )}
         </div>
       ) : (
-        <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
+        <div className="nc-empty-selection bg-white p-12 rounded-2xl text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
             <Search className="w-6 h-6" />
           </div>

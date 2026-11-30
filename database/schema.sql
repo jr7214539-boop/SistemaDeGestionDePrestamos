@@ -24,6 +24,17 @@ CREATE TABLE IF NOT EXISTS usuarios (
     fecha_creacion TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS sesiones_auth (
+    token_hash TEXT PRIMARY KEY,
+    usuario_id INTEGER NOT NULL,
+    expira_en INTEGER NOT NULL,
+    fecha_creacion TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sesiones_auth_usuario ON sesiones_auth(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_sesiones_auth_expiracion ON sesiones_auth(expira_en);
+
 -- --------------------------------------------------------------
 -- 1. TABLAS AUXILIARES Y CATÁLOGOS BASE
 -- --------------------------------------------------------------
