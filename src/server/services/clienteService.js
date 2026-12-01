@@ -1,5 +1,6 @@
+import { clientErrors } from '../../shared/fieldValidation.js';
 import { db, runInTransaction } from '../db/database.js';
-import { validarDocumento, validarTelefono } from '../utils/validators.js';
+import { validarDocumento } from '../utils/validators.js';
 
 export const clienteService = {
   /**
@@ -44,7 +45,7 @@ export const clienteService = {
   /**
    * Obtiene un cliente por su ID con todas sus relaciones
    */
-  async getById(id) {
+  async getById(id, { includeGarante = true } = {}) {
     const cliente = await db.prepare(`
       SELECT c.*, 
              td.nombre as tipo_documento_nombre, 
@@ -74,8 +75,8 @@ export const clienteService = {
     cliente.referencias = await db.prepare('SELECT * FROM clientes_referencias WHERE cliente_id = ?').all(id);
 
     // Garante actual si tiene
-    if (cliente.id_garante) {
-      cliente.garante = await this.getById(cliente.id_garante);
+    if (cliente.id_garante && includeGarante) {
+      cliente.garante = await this.getById(cliente.id_garante, { includeGarante: false });
     } else {
       cliente.garante = null;
     }
@@ -103,6 +104,8 @@ export const clienteService = {
    * Guarda o actualiza un cliente con todas sus sub-entidades de manera atómica
    */
   async save(data, usuario = 'admin') {
+    const errors = clientErrors(data);
+    if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
     return runInTransaction(async () => {
       const tieneLatitud = data.latitud !== null && data.latitud !== undefined && data.latitud !== '';
       const tieneLongitud = data.longitud !== null && data.longitud !== undefined && data.longitud !== '';
@@ -147,6 +150,10 @@ export const clienteService = {
 
       // 3. Validar garante
       let garanteId = data.id_garante ? Number(data.id_garante) : null;
+      if (garanteId) {
+        const garante = await db.prepare('SELECT id, estado FROM clientes WHERE id = ?').get(garanteId);
+        if (!garante || garante.estado !== 'Activo') throw new Error('Seleccione un garante activo y existente.');
+      }
       if (data.garante_datos && !garanteId) {
         // Si se enviaron datos completos de un nuevo garante
         const gDoc = validarDocumento(data.garante_datos.tipo_documento_id, data.garante_datos.numero_documento);
@@ -299,13 +306,15 @@ export const clienteService = {
           INSERT INTO clientes_telefonos (cliente_id, tipo, numero, principal)
           VALUES (?, ?, ?, ?)
         `);
+        const selectedPrincipal = data.telefonos.findIndex(tel => Number(tel.principal) === 1);
+        const principalIndex = selectedPrincipal < 0 ? 0 : selectedPrincipal;
         for (const [idx, tel] of data.telefonos.entries()) {
           if (tel.numero && tel.numero.trim()) {
             await insertTel.run(
               clienteId,
               tel.tipo || 'celular',
               tel.numero.trim(),
-              tel.principal || (idx === 0 ? 1 : 0)
+              idx === principalIndex ? 1 : 0
             );
           }
         }

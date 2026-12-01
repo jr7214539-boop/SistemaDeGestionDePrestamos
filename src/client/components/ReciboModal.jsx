@@ -1,8 +1,12 @@
+import ValidatedForm from './ValidatedForm';
+import ValidatedField from './ValidatedField';
 import React, { useRef, useState } from 'react';
 import { Modal } from './Modal';
-import { Printer, Share2, Mail, MessageSquare, Check, Copy } from 'lucide-react';
+import { Printer, Share2, Mail, MessageSquare, Check, Copy, Download } from 'lucide-react';
 import { api } from '../services/api';
 import NexoLogo from './NexoLogo';
+import { displayDate } from '../../shared/displayDate.js';
+import { preparePdfColors } from '../utils/pdfColors.js';
 
 const INSTITUCION = {
   nombre: import.meta.env.VITE_CREDITOR_NOMBRE || 'Nexo Crédito',
@@ -22,12 +26,7 @@ export function ReciboModal({ isOpen, onClose, recibo, onNotify }) {
 
   if (!recibo) return null;
 
-  const fechaFormateada = recibo.fecha
-    ? new Date(recibo.fecha).toLocaleString('es-DO', {
-        dateStyle: 'medium',
-        timeStyle: 'short'
-      })
-    : 'Fecha no disponible';
+  const fechaFormateada = displayDate(recibo.fecha);
 
   const formatMoneda = (val) => {
     return `RD$ ${Number(val || 0).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -45,7 +44,8 @@ export function ReciboModal({ isOpen, onClose, recibo, onNotify }) {
         scale: 2,
         backgroundColor: '#ffffff',
         logging: false,
-        useCORS: true
+        useCORS: true,
+        onclone: preparePdfColors
       });
       const imagen = canvas.toDataURL('image/jpeg', 0.96);
       let pdf;
@@ -83,6 +83,15 @@ export function ReciboModal({ isOpen, onClose, recibo, onNotify }) {
     lector.onerror = () => reject(new Error('No se pudo preparar el PDF para enviarlo.'));
     lector.readAsDataURL(archivo);
   });
+
+  const handleDownload = async () => {
+    try {
+      descargarArchivo(await generarPdf());
+      if (onNotify) onNotify('Comprobante PDF descargado.', 'success');
+    } catch (error) {
+      if (onNotify) onNotify(error.message, 'error');
+    }
+  };
 
   const handlePrint = () => {
     const limpiar = () => document.body.classList.remove('printing-receipt');
@@ -230,6 +239,11 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
 
             {/* Quick Actions */}
             <div className="flex items-center space-x-2">
+              <button type="button" onClick={handleDownload} disabled={isGeneratingPdf}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center space-x-1.5 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                title="Descargar PDF" aria-label="Descargar PDF">
+                <Download className="w-3.5 h-3.5" /><span>PDF</span>
+              </button>
               <button
                 type="button"
                 onClick={handlePrint}
@@ -277,7 +291,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               /* POS 80mm Format */
               <div ref={documentoRef} className="nc-receipt-pos printable-document print-pos80 bg-white p-6 shadow-md border border-slate-200/90 rounded-2xl w-[80mm] max-w-full mx-auto font-mono text-xs text-slate-800 leading-tight">
                 <div className="text-center pb-3 border-b border-dashed border-slate-300">
-                  <NexoLogo size={38} className="mx-auto mb-1" />
+                  <div className="flex justify-center mb-1"><NexoLogo size={38} /></div>
                   <h2 className="font-bold text-sm tracking-tight text-slate-900">{INSTITUCION.nombre.toUpperCase()}</h2>
                   <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-800">Gestión financiera y de cartera</p>
                   {INSTITUCION.rnc && <p className="text-[10px] text-slate-500">RNC: {INSTITUCION.rnc}</p>}
@@ -430,13 +444,13 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
 
       {/* Email Modal Dialog */}
       <Modal isOpen={showEmailModal} onClose={() => setShowEmailModal(false)} title="Enviar Recibo por Correo Electrónico" maxWidth="max-w-md">
-        <form onSubmit={handleSendEmail} className="space-y-4">
+        <ValidatedForm onSubmit={handleSendEmail} className="space-y-4">
           <p className="text-sm text-slate-600">
             Se enviará el comprobante del recibo <span className="font-bold">#{recibo.numero}</span> al siguiente destinatario:
           </p>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
-            <input
+            <ValidatedField rule="email"
               type="email"
               required
               value={emailDestino}
@@ -462,7 +476,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <span>{isSendingEmail ? 'Enviando...' : 'Enviar Recibo'}</span>
             </button>
           </div>
-        </form>
+        </ValidatedForm>
       </Modal>
     </>
   );

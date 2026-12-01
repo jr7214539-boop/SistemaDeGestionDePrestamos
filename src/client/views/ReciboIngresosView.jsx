@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import ValidatedForm from '../components/ValidatedForm';
+import ValidatedField from '../components/ValidatedField';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   DollarSign, 
   Search, 
@@ -16,6 +18,7 @@ import {
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { ReciboModal } from '../components/ReciboModal';
+import { displayDate } from '../../shared/displayDate.js';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 
 export const ReciboIngresosView = ({ onNotify }) => {
@@ -34,20 +37,25 @@ export const ReciboIngresosView = ({ onNotify }) => {
   const [detallesPago, setDetallesPago] = useState('');
   const [modalidadAbono, setModalidadAbono] = useState('reducir_cuota'); // 'reducir_cuota' o 'reducir_plazo'
   const [isApplyingPayment, setIsApplyingPayment] = useState(false);
+  const paymentInFlight = useRef(false);
+  const pendingPayment = useRef(null);
+  const detailRequest = useRef(0);
 
   // Modal de Recibo generado
   const [reciboGenerado, setReciboGenerado] = useState(null);
   const [isReciboModalOpen, setIsReciboModalOpen] = useState(false);
 
   const loadPrestamoDetalle = async (id) => {
+    const request = ++detailRequest.current;
     try {
       const res = await api.getPrestamoById(id);
+      if (request !== detailRequest.current) return;
       setPrestamoSeleccionado(res.data);
       // Auto sugerir monto según tipo
       if (tipoPago === 'normal') {
         const proxCuota = res.data.cuotas.find(c => c.estado !== 'Pagada');
         if (proxCuota) {
-          const pendiente = proxCuota.valor_cuota - (proxCuota.capital_pagado + proxCuota.interes_pagado + proxCuota.seguro_pagado) + (proxCuota.mora_pendiente || 0);
+          const pendiente = Math.max(0, proxCuota.valor_cuota - (proxCuota.capital_pagado + proxCuota.interes_pagado + proxCuota.seguro_pagado + (proxCuota.gasto_cierre_pagado || 0))) + (proxCuota.mora_pendiente || 0);
           setMontoRecibido(pendiente.toFixed(2));
         }
       } else if (tipoPago === 'solo_mora') {
@@ -85,7 +93,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
     if (tipo === 'normal') {
       const proxCuota = prestamoSeleccionado.cuotas.find(c => c.estado !== 'Pagada');
       if (proxCuota) {
-        const pendiente = proxCuota.valor_cuota - (proxCuota.capital_pagado + proxCuota.interes_pagado + proxCuota.seguro_pagado) + (proxCuota.mora_pendiente || 0);
+        const pendiente = Math.max(0, proxCuota.valor_cuota - (proxCuota.capital_pagado + proxCuota.interes_pagado + proxCuota.seguro_pagado + (proxCuota.gasto_cierre_pagado || 0))) + (proxCuota.mora_pendiente || 0);
         setMontoRecibido(pendiente.toFixed(2));
       }
     } else if (tipo === 'solo_mora') {
@@ -98,6 +106,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
   // Aplicar Pago
   const handleSubmitPago = async (e) => {
     e.preventDefault();
+    if (paymentInFlight.current) return;
     if (!prestamoSeleccionado) {
       if (onNotify) onNotify('Seleccione un préstamo primero.', 'error');
       return;
@@ -108,10 +117,13 @@ export const ReciboIngresosView = ({ onNotify }) => {
       return;
     }
 
+    const fingerprint = JSON.stringify([prestamoSeleccionado.id, tipoPago, monto, metodoPago, detallesPago, modalidadAbono]);
+    if (pendingPayment.current?.fingerprint !== fingerprint) pendingPayment.current = { fingerprint, key: crypto.randomUUID() };
+    paymentInFlight.current = true;
     setIsApplyingPayment(true);
     try {
       const res = await api.aplicarPago({
-        idempotency_key: crypto.randomUUID(),
+        idempotency_key: pendingPayment.current.key,
         prestamo_id: prestamoSeleccionado.id,
         tipo_pago: tipoPago,
         monto_recibido: monto,
@@ -120,6 +132,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
         modalidad_abono: modalidadAbono
       });
 
+      pendingPayment.current = null;
       if (onNotify) onNotify(`¡Pago aplicado exitosamente! Recibo #${res.data.numero}`, 'success');
       setReciboGenerado(res.data);
       setIsReciboModalOpen(true);
@@ -130,6 +143,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
     } catch (err) {
       if (onNotify) onNotify(err.message, 'error');
     } finally {
+      paymentInFlight.current = false;
       setIsApplyingPayment(false);
     }
   };
@@ -292,7 +306,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
 
           {/* TAB 1: COBRO */}
           {activeTab === 'cobro' && (
-            <form onSubmit={handleSubmitPago} className="space-y-6 pt-2">
+            <ValidatedForm onSubmit={handleSubmitPago} className="space-y-6 pt-2">
               {/* Selector de los 3 tipos de pago */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
@@ -399,7 +413,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Monto a Cobrar (RD$) *</label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
-                    <input
+                    <ValidatedField rule="money"
                       type="number"
                       onKeyDown={preventInvalidPositiveNumberKey}
                       step="0.01"
@@ -415,7 +429,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Método de Pago *</label>
-                  <select
+                  <ValidatedField rule="select" as="select"
                     value={metodoPago}
                     onChange={(e) => setMetodoPago(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
@@ -424,12 +438,12 @@ export const ReciboIngresosView = ({ onNotify }) => {
                     <option value="Transferencia">Transferencia Bancaria</option>
                     <option value="Cheque">Cheque</option>
                     <option value="Tarjeta">Tarjeta de Débito / Crédito</option>
-                  </select>
+                  </ValidatedField>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Detalles / Referencia</label>
-                  <input
+                  <ValidatedField rule="text"
                     type="text"
                     value={detallesPago}
                     onChange={(e) => setDetallesPago(e.target.value)}
@@ -450,7 +464,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                   <span>{isApplyingPayment ? 'Procesando Cobro...' : 'Generar Recibo de Ingreso'}</span>
                 </button>
               </div>
-            </form>
+            </ValidatedForm>
           )}
 
           {/* TAB 2: DETALLE DE CUOTAS */}
@@ -519,7 +533,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                     prestamoSeleccionado.recibos.map((r) => (
                       <tr key={r.id} className="hover:bg-slate-50">
                         <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">#{r.numero}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{new Date(r.fecha).toLocaleString()}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{displayDate(r.fecha)}</td>
                         <td className="py-2.5 px-3">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 uppercase">
                             {r.tipo_pago}

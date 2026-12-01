@@ -1,3 +1,4 @@
+import ValidatedField from './ValidatedField';
 import React, { useState, useEffect } from 'react';
 import { Modal } from './Modal';
 import { Search, Check, RefreshCw } from 'lucide-react';
@@ -65,7 +66,7 @@ export function ModalDeConsulta({
         {/* Search Bar */}
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
+          <ValidatedField rule="text"
             type="text"
             value={searchTerm}
             onChange={handleSearch}

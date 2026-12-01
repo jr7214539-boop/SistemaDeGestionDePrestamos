@@ -96,9 +96,9 @@ console.log('\n--- FASE 2: MÓDULO 1 (CLIENTES Y GARANTES) Y MÓDULO AUXILIAR --
       direccion: 'Av. Enriquillo #12, DN'
     },
     referencias: [
-      { nombre: 'Ref 1', telefono: '809-555-0001' },
-      { nombre: 'Ref 2', telefono: '809-555-0002' },
-      { nombre: 'Ref 3', telefono: '809-555-0003' }
+      { nombre: 'Ana Pérez', telefono: '809-555-0001' },
+      { nombre: 'Luis Díaz', telefono: '809-555-0002' },
+      { nombre: 'Eva Gómez', telefono: '809-555-0003' }
     ],
     familiares: [
       { tipo: 'cercano', nombre: 'Carmen Soto', parentesco: 'Madre', telefono: '809-555-0010', direccion: 'San Cristóbal' }
@@ -345,6 +345,7 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
   const cliRenov = await clienteService.save({
     tipo_documento_id: 1,
     numero_documento: '001-8889900-1',
+    id_garante: 1,
     nombres: 'Julio César',
     apellidos: 'Báez Pineda',
     nacionalidad_id: 1,
@@ -355,9 +356,9 @@ console.log('\n--- FASE 5: MÓDULO 4 (RENOVACIÓN DE PRÉSTAMOS) ---');
     clasificacion: 'Excelente',
     telefonos: [{ tipo: 'celular', numero: '809-555-4433', principal: 1 }],
     referencias: [
-      { nombre: 'Ref 1', telefono: '809-555-1111' },
-      { nombre: 'Ref 2', telefono: '809-555-2222' },
-      { nombre: 'Ref 3', telefono: '809-555-3333' }
+      { nombre: 'Ana Pérez', telefono: '809-555-1111' },
+      { nombre: 'Luis Díaz', telefono: '809-555-2222' },
+      { nombre: 'Eva Gómez', telefono: '809-555-3333' }
     ]
   });
 

@@ -1,3 +1,5 @@
+import ValidatedField from '../components/ValidatedField';
+import { todayISO } from '../../shared/fieldValidation.js';
 import React, { useState, useEffect } from 'react';
 import { 
   RefreshCcw, 
@@ -46,7 +48,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
     seguro_monto: 1000,
     gasto_cierre: 1500,
     gasto_cierre_financiado: false,
-    fecha_apertura: new Date().toISOString().split('T')[0],
+    fecha_apertura: todayISO(),
     fecha_primer_pago: ''
   };
 
@@ -504,7 +506,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Monto Nuevo Préstamo (RD$) *</label>
-              <input
+              <ValidatedField rule="money"
                 type="number"
                 onKeyDown={preventInvalidPositiveNumberKey}
                 min={totalCancelacion}
@@ -522,7 +524,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Plazo (Cuotas) *</label>
-              <input
+              <ValidatedField rule="integer" max={120}
                 type="number"
                 onKeyDown={preventInvalidPositiveNumberKey}
                 min="1"
@@ -538,7 +540,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Tasa Interés (% Mensual) *</label>
-              <input
+              <ValidatedField rule="percent" max={100}
                 type="number"
                 onKeyDown={preventInvalidPositiveNumberKey}
                 step="0.1"
@@ -554,7 +556,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Préstamo *</label>
-              <select
+              <ValidatedField rule="select" as="select"
                 value={newLoanData.tipo_prestamo_id}
                 onChange={(e) => {
                   setNewLoanData({ ...newLoanData, tipo_prestamo_id: Number(e.target.value) });
@@ -565,12 +567,12 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                 {catalogos.tiposPrestamo.map(tp => (
                   <option key={tp.id} value={tp.id}>{tp.nombre}</option>
                 ))}
-              </select>
+              </ValidatedField>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Plazo *</label>
-              <select
+              <ValidatedField rule="select" as="select"
                 value={newLoanData.tipo_plazo_id}
                 onChange={(e) => {
                   setNewLoanData({ ...newLoanData, tipo_plazo_id: Number(e.target.value) });
@@ -581,12 +583,12 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                 {catalogos.tiposPlazo.map(tpl => (
                   <option key={tpl.id} value={tpl.id}>{tpl.nombre} ({tpl.dias} días)</option>
                 ))}
-              </select>
+              </ValidatedField>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Amortización *</label>
-              <select
+              <ValidatedField rule="select" as="select"
                 value={newLoanData.tipo_amortizacion_id}
                 onChange={(e) => {
                   setNewLoanData({ ...newLoanData, tipo_amortizacion_id: Number(e.target.value) });
@@ -597,12 +599,12 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
                 {catalogos.tiposAmortizacion.map(ta => (
                   <option key={ta.id} value={ta.id}>{ta.nombre}</option>
                 ))}
-              </select>
+              </ValidatedField>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Gasto de Cierre Legal</label>
-              <input
+              <ValidatedField rule="money"
                 type="number"
                 onKeyDown={preventInvalidPositiveNumberKey}
                 min="0"
@@ -617,7 +619,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Seguro de Préstamo</label>
-              <input
+              <ValidatedField rule="money"
                 type="number"
                 onKeyDown={preventInvalidPositiveNumberKey}
                 min="0"

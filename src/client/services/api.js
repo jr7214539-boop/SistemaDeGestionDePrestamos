@@ -8,16 +8,16 @@ async function request(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;
   
   // Incluir token de autenticación si existe en localStorage
-  const token = typeof window !== 'undefined' ? localStorage.getItem('sgp_auth_token') : null;
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('sgp_auth_token') : null;
   const authHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
 
   const config = {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
       ...authHeaders,
       ...options.headers,
     },
-    ...options,
   };
 
   if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {

@@ -1,3 +1,5 @@
+import ValidatedField from '../components/ValidatedField';
+import { todayISO } from '../../shared/fieldValidation.js';
 import React, { useState, useEffect } from 'react';
 import {
   Calculator,
@@ -51,7 +53,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
     seguro_monto: 600,
     gasto_cierre: 1000,
     gasto_cierre_financiado: false,
-    fecha_apertura: new Date().toISOString().split('T')[0],
+    fecha_apertura: todayISO(),
     fecha_primer_pago: ''
   };
 
@@ -333,7 +335,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             <label className="block text-xs font-semibold text-slate-700 mb-1">Monto Solicitado (RD$) *</label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
-              <input
+              <ValidatedField rule="money"
                 type="number"
                 onKeyDown={preventInvalidPositiveNumberKey}
                 min="1000"
@@ -352,7 +354,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
           {/* Plazo */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Plazo (Cantidad de Cuotas) *</label>
-            <input
+            <ValidatedField rule="integer"
               type="number"
               onKeyDown={preventInvalidPositiveNumberKey}
               min="1"
@@ -371,7 +373,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Tasa de Interés (% Mensual Nominal) *</label>
             <div className="relative">
-              <input
+              <ValidatedField rule="percent" max={100}
                 type="number"
                 onKeyDown={preventInvalidPositiveNumberKey}
                 min="0"
@@ -402,7 +404,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                 <span>Nuevo Tipo</span>
               </button>
             </div>
-            <select
+            <ValidatedField rule="select" as="select"
               value={formData.tipo_prestamo_id}
               onChange={(e) => {
                 setFormData({ ...formData, tipo_prestamo_id: Number(e.target.value) });
@@ -413,13 +415,13 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               {catalogos.tiposPrestamo.map(tp => (
                 <option key={tp.id} value={tp.id}>{tp.nombre}</option>
               ))}
-            </select>
+            </ValidatedField>
           </div>
 
           {/* Tipo de Plazo */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Frecuencia / Tipo de Plazo *</label>
-            <select
+            <ValidatedField rule="select" as="select"
               value={formData.tipo_plazo_id}
               onChange={(e) => {
                 setFormData({ ...formData, tipo_plazo_id: Number(e.target.value) });
@@ -430,13 +432,13 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               {catalogos.tiposPlazo.map(tpl => (
                 <option key={tpl.id} value={tpl.id}>{tpl.nombre} ({tpl.dias} días)</option>
               ))}
-            </select>
+            </ValidatedField>
           </div>
 
           {/* Tipo de Amortización */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Amortización *</label>
-            <select
+            <ValidatedField rule="select" as="select"
               value={formData.tipo_amortizacion_id}
               onChange={(e) => {
                 setFormData({ ...formData, tipo_amortizacion_id: Number(e.target.value) });
@@ -447,13 +449,13 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               {catalogos.tiposAmortizacion.map(ta => (
                 <option key={ta.id} value={ta.id}>{ta.nombre}</option>
               ))}
-            </select>
+            </ValidatedField>
           </div>
 
           {/* Fecha Apertura */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Fecha de Apertura *</label>
-            <input
+            <ValidatedField rule="date"
               type="date"
               required
               value={formData.fecha_apertura}
@@ -468,7 +470,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
           {/* Fecha Primer Pago (Editable) */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Fecha Primer Pago (Editable)</label>
-            <input
+            <ValidatedField rule="date" min={formData.fecha_apertura}
               type="date"
               value={formData.fecha_primer_pago}
               onChange={(e) => {
@@ -520,7 +522,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
           {/* Gasto de Cierre */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Gasto de Cierre Legal (RD$)</label>
-            <input
+            <ValidatedField rule="money"
               type="number"
               onKeyDown={preventInvalidPositiveNumberKey}
               min="0"
@@ -549,7 +551,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-semibold text-slate-700">Seguro del Préstamo</label>
-              <select
+              <ValidatedField rule="select" as="select"
                 value={formData.seguro_tipo}
                 onChange={(e) => {
                   setFormData({ ...formData, seguro_tipo: e.target.value });
@@ -559,9 +561,9 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               >
                 <option value="fijo">Monto Fijo / Cuota</option>
                 <option value="repartido">Repartido en Plazo</option>
-              </select>
+              </ValidatedField>
             </div>
-            <input
+            <ValidatedField rule="money"
               type="number"
               onKeyDown={preventInvalidPositiveNumberKey}
               min="0"
@@ -578,7 +580,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-semibold text-slate-700">Mora por Atraso</label>
-              <select
+              <ValidatedField rule="select" as="select"
                 value={formData.tipo_mora}
                 onChange={(e) => {
                   setFormData({ ...formData, tipo_mora: e.target.value });
@@ -588,9 +590,9 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               >
                 <option value="porcentaje">Porcentaje (%)</option>
                 <option value="monto">Monto Fijo (RD$)</option>
-              </select>
+              </ValidatedField>
             </div>
-            <input
+            <ValidatedField rule="money"
               type="number"
               onKeyDown={preventInvalidPositiveNumberKey}
               min="0"

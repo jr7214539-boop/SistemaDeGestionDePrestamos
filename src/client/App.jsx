@@ -1,3 +1,4 @@
+import { useNotice } from './utils/noticeContext';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   RefreshCcw,
@@ -53,7 +54,7 @@ export function App() {
   const [isFotoModalOpen, setIsFotoModalOpen] = useState(false);
   const [isPerfilModalOpen, setIsPerfilModalOpen] = useState(false);
   const [contratoModalData, setContratoModalData] = useState(null);
-  const [toasts, setToasts] = useState([]);
+  const addToast = useNotice();
   const userMenuRef = useRef(null);
 
   // Cerrar menú de usuario al hacer clic fuera
@@ -129,17 +130,6 @@ export function App() {
     });
   };
 
-  const addToast = (message, type = 'info') => {
-    const id = Date.now() + Math.random();
-    setToasts(prev => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, 4500);
-  };
-
-  const removeToast = (id) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
-  };
 
   if (isAuthChecking) {
     return (
@@ -213,15 +203,7 @@ export function App() {
               onClick={() => setCurrentView('dashboard')} 
               className="flex items-center space-x-3 shrink-0 text-left cursor-pointer group"
             >
-              <NexoLogo size={40} className="shrink-0 group-hover:scale-[1.03] transition-transform" />
-              <div>
-                <span className="block text-base font-black text-slate-900 tracking-tight leading-none">
-                  Nexo Crédito
-                </span>
-                <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 mt-1">
-                  Administración crediticia
-                </span>
-              </div>
+              <NexoLogo wordmark size={44} className="shrink-0 group-hover:scale-[1.03] transition-transform" />
             </button>
 
             {/* Enlaces de Navegación con Píldoras Circulares y Activo Luminoso */}
@@ -515,33 +497,6 @@ export function App() {
         onNotify={addToast}
       />
 
-      {/* Notificaciones Flotantes (Toasts Glassmorphic) */}
-      <div className="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 max-w-sm pointer-events-none no-print">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto p-4 rounded-2xl shadow-xl backdrop-blur-xl border flex items-start space-x-3 transition-all ${
-              t.type === 'success'
-                ? 'bg-slate-900/90 text-white border-slate-700/80 shadow-emerald-500/10'
-                : t.type === 'error'
-                ? 'bg-rose-950/90 text-rose-100 border-rose-800/80 shadow-rose-500/10'
-                : 'bg-emerald-950/95 text-emerald-50 border-emerald-800/80 shadow-emerald-500/10'
-            }`}
-          >
-            {t.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
-            {t.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />}
-            {t.type === 'info' && <Info className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
-            <div className="flex-1 text-xs leading-relaxed font-medium">{t.message}</div>
-            <button
-              type="button"
-              onClick={() => removeToast(t.id)}
-              className="text-slate-400 hover:text-white"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

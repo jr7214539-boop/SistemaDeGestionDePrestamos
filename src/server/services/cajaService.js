@@ -1,10 +1,11 @@
 import { db } from '../db/database.js';
+import { todayISO } from '../../shared/fieldValidation.js';
 
 export const cajaService = {
   /**
    * Obtiene el arqueo de caja para una fecha dada (por defecto hoy) y opcionalmente un usuario
    */
-  async getArqueo({ fecha = new Date().toISOString().split('T')[0], usuario = '' } = {}) {
+  async getArqueo({ fecha = todayISO(), usuario = '' } = {}) {
     let queryRecibos = `
       SELECT r.*,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
@@ -53,7 +54,9 @@ export const cajaService = {
       totalMora += r.total_mora || 0;
       totalGastoCierre += r.total_gasto_cierre || 0;
 
-      const metodo = porMetodo[r.metodo_pago] !== undefined ? r.metodo_pago : 'Otro';
+      const aliases = { 'Transferencia Bancaria': 'Transferencia', 'Tarjeta de Débito / Crédito': 'Tarjeta' };
+      const metodoNormalizado = aliases[r.metodo_pago] || r.metodo_pago;
+      const metodo = porMetodo[metodoNormalizado] !== undefined ? metodoNormalizado : 'Otro';
       porMetodo[metodo] += r.monto_recibido;
 
       const user = r.usuario_creacion || 'admin';

@@ -1,4 +1,5 @@
 import { db, runInTransaction } from '../db/database.js';
+import { todayISO } from '../../shared/fieldValidation.js';
 import { 
   generarTablaAmortizacion, 
   calcularFechaPrimerPagoDefecto, 
@@ -64,7 +65,7 @@ export const prestamoService = {
       seguro_monto = 0,
       gasto_cierre = 0,
       gasto_cierre_financiado = false,
-      fecha_apertura = new Date().toISOString().split('T')[0],
+      fecha_apertura = todayISO(),
       fecha_primer_pago
     } = params;
 
@@ -148,7 +149,7 @@ export const prestamoService = {
         seguro_monto = 0,
         gasto_cierre = 0,
         gasto_cierre_financiado = false,
-        fecha_apertura = new Date().toISOString().split('T')[0],
+        fecha_apertura = todayISO(),
         fecha_primer_pago
       } = params;
 
@@ -333,7 +334,7 @@ export const prestamoService = {
     if (!prestamo) return null;
 
     // Actualizar estado de cuotas vencidas y mora dinámica
-    const hoyStr = new Date().toISOString().split('T')[0];
+    const hoyStr = todayISO();
     const cuotas = await db.prepare(`
       SELECT * FROM prestamos_cuotas 
       WHERE prestamo_id = ? 
@@ -436,7 +437,7 @@ export const prestamoService = {
   /**
    * Sincroniza y persiste el estado de cuotas vencidas y mora acumulada en toda la cartera
    */
-  async sincronizarCuotasVencidas(fechaStr = new Date().toISOString().split('T')[0]) {
+  async sincronizarCuotasVencidas(fechaStr = todayISO()) {
     const prestamosActivos = await db.prepare("SELECT id, tipo_mora, valor_mora FROM prestamos WHERE estado = 'Activo'").all();
     let cuotasActualizadas = 0;
 

@@ -1,3 +1,5 @@
+import ValidatedForm from './ValidatedForm';
+import ValidatedField from './ValidatedField';
 import React, { useState, useEffect } from 'react';
 import { Modal } from './Modal';
 import { Plus, Edit2, CheckCircle2, XCircle, Save } from 'lucide-react';
@@ -88,10 +90,10 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
             <span>{editingId ? 'Modificar Tipo' : 'Nuevo Tipo'}</span>
           </h4>
 
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <ValidatedForm onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Nombre *</label>
-              <input
+              <ValidatedField rule="name" maxLength={100}
                 type="text"
                 required
                 value={formData.nombre}
@@ -103,7 +105,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Descripción</label>
-              <textarea
+              <ValidatedField rule="text" as="textarea"
                 rows="2"
                 value={formData.descripcion}
                 onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
@@ -114,14 +116,14 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Estado</label>
-              <select
+              <ValidatedField rule="select" as="select"
                 value={formData.estado}
                 onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
                 className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700 bg-white"
               >
                 <option value="Activo">Activo</option>
                 <option value="Inactivo">Inactivo</option>
-              </select>
+              </ValidatedField>
             </div>
 
             <div className="flex items-center space-x-2 pt-2">
@@ -142,7 +144,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
                 </button>
               )}
             </div>
-          </form>
+          </ValidatedForm>
         </div>
 
         {/* Lista de Tipos */}

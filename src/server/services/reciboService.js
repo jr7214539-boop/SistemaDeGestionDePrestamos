@@ -1,4 +1,5 @@
 import { db, runInTransaction } from '../db/database.js';
+import { todayISO } from '../../shared/fieldValidation.js';
 import { prestamoService } from './prestamoService.js';
 import { 
   calcularTasaPeriodo, 
@@ -77,8 +78,8 @@ export const reciboService = {
         throw new Error(`El préstamo no está activo (Estado actual: ${prestamo.estado}).`);
       }
 
-      const fechaOperacion = fecha ? new Date(fecha).toISOString() : new Date().toISOString();
-      const hoyStr = fechaOperacion.split('T')[0];
+      const hoyStr = fecha ? (/^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : todayISO(fecha)) : todayISO();
+      const fechaOperacion = hoyStr;
       const numeroRecibo = await this.generarSiguienteNumero();
 
       let totalMoraAplicada = 0;

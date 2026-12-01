@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import ValidatedField from '../components/ValidatedField';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { todayISO } from '../../shared/fieldValidation.js';
 import { 
   BadgeDollarSign, 
   Calendar, 
@@ -18,7 +20,8 @@ import NexoLogo from '../components/NexoLogo';
 const INSTITUCION = import.meta.env.VITE_CREDITOR_NOMBRE?.trim() || 'Nexo Crédito';
 
 export const CajaView = ({ onNotify }) => {
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0]);
+  const [fecha, setFecha] = useState(todayISO);
+  const requestSequence = useRef(0);
   const [usuarioFiltro, setUsuarioFiltro] = useState('');
   const [usuariosLista, setUsuariosLista] = useState([]);
   const [arqueoData, setArqueoData] = useState(null);
@@ -31,21 +34,22 @@ export const CajaView = ({ onNotify }) => {
     }).catch(() => {});
   }, []);
 
-  const loadArqueo = async () => {
+  const loadArqueo = useCallback(async () => {
+    const sequence = ++requestSequence.current;
     setIsLoading(true);
     try {
       const res = await api.getArqueoCaja({ fecha, usuario: usuarioFiltro });
-      setArqueoData(res.data);
+      if (sequence === requestSequence.current) setArqueoData(res.data);
     } catch (err) {
-      if (onNotify) onNotify(err.message, 'error');
+      if (sequence === requestSequence.current && onNotify) onNotify(err.message, 'error');
     } finally {
-      setIsLoading(false);
+      if (sequence === requestSequence.current) setIsLoading(false);
     }
-  };
+  }, [fecha, usuarioFiltro, onNotify]);
 
   useEffect(() => {
     loadArqueo();
-  }, [fecha, usuarioFiltro]);
+  }, [loadArqueo]);
 
   const formatMoneda = (val) => {
     return `RD$ ${Number(val || 0).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -78,7 +82,7 @@ export const CajaView = ({ onNotify }) => {
           {/* Fecha Picker */}
           <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
             <Calendar className="w-4 h-4 text-slate-400" />
-            <input
+            <ValidatedField rule="date"
               type="date"
               value={fecha}
               onChange={(e) => setFecha(e.target.value)}
@@ -89,7 +93,7 @@ export const CajaView = ({ onNotify }) => {
           {/* Usuario Filter */}
           <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
             <User className="w-4 h-4 text-slate-400" />
-            <select
+            <ValidatedField rule="select" as="select"
               value={usuarioFiltro}
               onChange={(e) => setUsuarioFiltro(e.target.value)}
               className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
@@ -98,7 +102,7 @@ export const CajaView = ({ onNotify }) => {
               {usuariosLista.map(u => (
                 <option key={u.id} value={u.usuario}>{u.nombre} ({u.usuario})</option>
               ))}
-            </select>
+            </ValidatedField>
           </div>
 
           <button

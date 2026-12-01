@@ -1,6 +1,8 @@
+import ValidatedForm from '../components/ValidatedForm';
+import ValidatedField from '../components/ValidatedField';
 import { useState, useEffect, useRef } from 'react';
 import {
-  AlertCircle, ArrowRight, Calculator, Eye, EyeOff, Lock, Moon, Receipt,
+  ArrowRight, Calculator, Eye, EyeOff, Lock, Moon, Receipt,
   RefreshCw, ShieldCheck, Sun, User, Users, X
 } from 'lucide-react';
 import NexoLogo from '../components/NexoLogo';
@@ -15,7 +17,6 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
   const [showAccessHelp, setShowAccessHelp] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
   const [loginTheme, setLoginTheme] = useState(() => localStorage.getItem('sgp_theme') || 'light');
   const [activeSection, setActiveSection] = useState('inicio');
   const mainRef = useRef(null);
@@ -120,7 +121,6 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
 
   const openLogin = () => {
     previousFocusRef.current = document.activeElement;
-    setError('');
     setIsLoginOpen(true);
   };
 
@@ -129,13 +129,12 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!usuario.trim() || !password.trim()) {
-      setError('Ingresa tu usuario y contraseña para continuar.');
+      onNotify?.('Ingresa tu usuario y contraseña para continuar.', 'error');
       return;
     }
     setIsLoading(true);
-    setError('');
     try {
-      const response = await api.login(usuario.trim(), password.trim());
+      const response = await api.login(usuario.trim(), password);
       if (rememberUser) localStorage.setItem('sgp_remembered_user', usuario.trim());
       else localStorage.removeItem('sgp_remembered_user');
       localStorage.setItem('sgp_auth_token', response.data.token);
@@ -144,7 +143,6 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
       onLoginSuccess(response.data.user);
     } catch (loginError) {
       const message = loginError.message || 'Credenciales incorrectas o usuario no autorizado.';
-      setError(message);
       onNotify?.(message, 'error');
     } finally {
       setIsLoading(false);
@@ -155,7 +153,7 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
     <main ref={mainRef} className={`nc-login-page nc-login-site is-${loginTheme}`}>
       <header className="nc-public-header">
         <a className="nc-public-brand" href="#inicio" aria-label="Nexo Crédito, ir al inicio">
-          <NexoLogo size={42} className="nc-brand-logo" /><div><strong>Nexo Crédito</strong><small>Gestión de cartera</small></div>
+          <NexoLogo wordmark size={42} />
         </a>
         <nav aria-label="Navegación de inicio">
           <a
@@ -276,7 +274,7 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             <button type="button" className="nc-access-close" onClick={closeLogin} aria-label="Cerrar"><X /></button>
             <section className="nc-login-visual">
               <div className="nc-login-visual-grid" aria-hidden="true" />
-              <header className="nc-login-brand"><NexoLogo size={44} className="nc-brand-logo" /><div><strong>Nexo Crédito</strong><small>Gestión de cartera</small></div></header>
+              <header className="nc-login-brand"><NexoLogo wordmark size={44} /></header>
               <div className="nc-login-message">
                 <h1>Sistema de gestión <span>de préstamos.</span></h1>
                 <p>Acceso para administración, oficiales de crédito y personal de caja.</p>
@@ -285,16 +283,15 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
             </section>
 
             <section className="nc-login-form-panel">
-              <div className="nc-login-mobile-brand"><NexoLogo size={42} className="nc-brand-logo" /><strong>Nexo Crédito</strong></div>
+              <div className="nc-login-mobile-brand"><NexoLogo wordmark size={42} /></div>
               <div className="nc-login-heading"><h2 id="loginTitle">Iniciar sesión</h2><p id="loginDescription">Ingresa tu usuario y contraseña.</p></div>
-              {error && <div className="nc-login-error" role="alert"><AlertCircle /><span>{error}</span></div>}
-              <form className="nc-login-form" onSubmit={handleSubmit}>
-                <label><span>Usuario</span><div className="nc-login-input"><User /><input value={usuario} onChange={(event) => setUsuario(sanitizeUsername(event.target.value))} placeholder="Escribe tu usuario" autoComplete="username" autoCapitalize="none" spellCheck="false" autoFocus /></div></label>
-                <label><span>Contraseña</span><div className="nc-login-input"><Lock /><input type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Escribe tu contraseña" autoComplete="current-password" /><button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? <EyeOff /> : <Eye />}</button></div></label>
+              <ValidatedForm className="nc-login-form" onSubmit={handleSubmit}>
+                <label><span>Usuario</span><div className="nc-login-input"><User /><ValidatedField rule="username" value={usuario} onChange={(event) => setUsuario(sanitizeUsername(event.target.value))} placeholder="Escribe tu usuario" autoComplete="username" autoCapitalize="none" spellCheck="false" autoFocus /></div></label>
+                <label><span>Contraseña</span><div className="nc-login-input"><Lock /><ValidatedField rule="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Escribe tu contraseña" autoComplete="current-password" /><button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? <EyeOff /> : <Eye />}</button></div></label>
                 <div className="nc-login-form-options"><label className="nc-login-remember"><input type="checkbox" checked={rememberUser} onChange={(event) => setRememberUser(event.target.checked)} /><span>Recordar usuario</span></label><button type="button" onClick={() => setShowAccessHelp((visible) => !visible)}>¿Problemas de acceso?</button></div>
                 {showAccessHelp && <p className="nc-login-help">Solicita al administrador que confirme tu usuario, rol y estado de acceso.</p>}
                 <button className="nc-login-submit" type="submit" disabled={isLoading}><span>{isLoading ? 'Verificando credenciales…' : 'Entrar al sistema'}</span><ArrowRight /></button>
-              </form>
+              </ValidatedForm>
               <div className="nc-login-security"><span><ShieldCheck /></span><p><strong>Acceso restringido</strong><small>Solo para usuarios registrados.</small></p></div>
             </section>
           </div>

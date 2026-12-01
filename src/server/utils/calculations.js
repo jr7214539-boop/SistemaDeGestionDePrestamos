@@ -70,6 +70,14 @@ export function generarTablaAmortizacion({
 }) {
   const M = Number(monto);
   const n = Number(plazo);
+  if (!Number.isFinite(M) || M <= 0) throw new Error('El monto debe ser finito y mayor a cero.');
+  if (!Number.isInteger(n) || n < 1 || n > 120) throw new Error('El plazo debe ser un entero entre 1 y 120 cuotas.');
+  if (!Number.isFinite(Number(tasa)) || Number(tasa) < 0 || Number(tasa) > 100) throw new Error('La tasa debe estar entre 0 y 100.');
+  if (![Number(seguroMonto), Number(gastoCierre)].every(value => Number.isFinite(value) && value >= 0)) throw new Error('Seguro y gastos deben ser importes válidos no negativos.');
+  if (!Number.isFinite(Number(diasPeriodo)) || Number(diasPeriodo) <= 0) throw new Error('El período del préstamo no es válido.');
+  if (!['absoluto', 'insoluto', 'fijo'].includes(codigoAmortizacion)) throw new Error('Tipo de amortización no válido.');
+  const firstDate = new Date(fechaPrimerPago + 'T12:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fechaPrimerPago)) || Number.isNaN(firstDate.getTime()) || firstDate.toISOString().slice(0, 10) !== fechaPrimerPago) throw new Error('La fecha del primer pago no es válida.');
   const i = calcularTasaPeriodo(Number(tasa), Number(diasPeriodo));
   const financiado = Boolean(gastoCierreFinanciado);
   const gastoTotal = Number(gastoCierre);

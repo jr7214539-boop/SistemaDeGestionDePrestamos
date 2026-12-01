@@ -1,5 +1,6 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
+import { fieldError } from '../../shared/fieldValidation.js';
 import { db, initDatabase } from '../db/database.js';
 import { clienteService } from '../services/clienteService.js';
 import { tipoPrestamoService } from '../services/tipoPrestamoService.js';
@@ -35,6 +36,7 @@ const internalError = (res, error) => {
 
 // Middleware de extracción de token Bearer
 router.use(async (req, res, next) => {
+  try {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.substring(7);
@@ -43,6 +45,19 @@ router.use(async (req, res, next) => {
       req.user = user;
     }
   }
+  next();
+  } catch (error) { next(error); }
+});
+
+for (const key of ['id', 'clienteId']) router.param(key, (req, res, next, value) => {
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) {
+    return res.status(400).json({ success: false, error: 'El identificador no es válido.' });
+  }
+  next();
+});
+router.use((req, res, next) => {
+  if (req.query.fecha && fieldError(req.query.fecha, 'date')) return res.status(400).json({ success: false, error: 'La fecha de consulta no es válida.' });
+  if (req.query.limit !== undefined && (!/^\d+$/.test(req.query.limit) || Number(req.query.limit) < 1 || Number(req.query.limit) > 500)) return res.status(400).json({ success: false, error: 'El límite debe ser un entero entre 1 y 500.' });
   next();
 });
 
@@ -608,7 +623,7 @@ router.post('/recibos/:id/email', requireRole('Administrador', 'Cajero'), async 
       return res.status(400).json({ success: false, error: 'El correo electrónico de destino no es válido.' });
     }
 
-    if (!pdf_base64 || !pdf_nombre || !['A4', 'POS80'].includes(formato)) {
+    if (typeof pdf_base64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(pdf_base64) || typeof pdf_nombre !== 'string' || !pdf_nombre || !['A4', 'POS80'].includes(formato)) {
       return res.status(400).json({ success: false, error: 'Debe adjuntar el comprobante PDF y especificar un formato válido.' });
     }
 

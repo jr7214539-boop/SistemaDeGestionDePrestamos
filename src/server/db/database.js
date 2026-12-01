@@ -28,6 +28,7 @@ const ssl = process.env.PGSSLMODE === 'require'
   : false;
 
 export const pool = new Pool({
+  options: '-c timezone=America/Santo_Domingo',
   connectionString: process.env.DATABASE_URL || undefined,
   host: process.env.DATABASE_URL ? undefined : (process.env.PGHOST || 'localhost'),
   port: process.env.DATABASE_URL ? undefined : Number(process.env.PGPORT || 5432),

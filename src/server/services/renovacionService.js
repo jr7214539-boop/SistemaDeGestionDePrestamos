@@ -1,4 +1,5 @@
 import { db, runInTransaction } from '../db/database.js';
+import { todayISO } from '../../shared/fieldValidation.js';
 import { prestamoService } from './prestamoService.js';
 import { reciboService } from './reciboService.js';
 
@@ -24,7 +25,7 @@ export const renovacionService = {
       ORDER BY p.id ASC
     `).all(clienteId);
 
-    const hoyStr = new Date().toISOString().split('T')[0];
+    const hoyStr = todayISO();
 
     return Promise.all(prestamos.map(async (p) => {
       const cuotas = await db.prepare(`
@@ -198,7 +199,7 @@ export const renovacionService = {
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
 
-      const hoyStr = new Date().toISOString().split('T')[0];
+      const hoyStr = todayISO();
 
       for (const item of detallesProcesamiento) {
         const pAnt = item.prestamo;

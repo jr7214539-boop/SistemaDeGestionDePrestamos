@@ -1,3 +1,5 @@
+import ValidatedForm from './ValidatedForm';
+import ValidatedField from './ValidatedField';
 import React, { useState, useEffect } from 'react';
 import { Modal } from './Modal';
 import { Users, Plus, ShieldCheck, Check, Edit2, RotateCcw } from 'lucide-react';
@@ -93,7 +95,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
     <Modal isOpen={isOpen} onClose={onClose} title="Gestión de Usuarios y Permisos (RBAC)" maxWidth="max-w-3xl">
       <div className="space-y-6">
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="nc-user-form p-4 rounded-xl bg-[#f5f3ed] border border-[#dfe2dc] space-y-4">
+        <ValidatedForm onSubmit={handleSubmit} className="nc-user-form p-4 rounded-xl bg-[#f5f3ed] border border-[#dfe2dc] space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
               {editingId ? 'Editar Usuario' : 'Nuevo Usuario del Sistema'}
@@ -113,7 +115,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nombre Completo *</label>
-              <input
+              <ValidatedField rule="name"
                 type="text"
                 value={formData.nombre}
                 onChange={(e) => setFormData({ ...formData, nombre: sanitizePersonName(e.target.value) })}
@@ -126,7 +128,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nombre de Usuario *</label>
-              <input
+              <ValidatedField rule="username"
                 type="text"
                 value={formData.usuario}
                 onChange={(e) => setFormData({ ...formData, usuario: sanitizeUsername(e.target.value) })}
@@ -141,7 +143,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Correo Electrónico</label>
-              <input
+              <ValidatedField rule="email"
                 type="email"
                 value={formData.correo}
                 onChange={(e) => setFormData({ ...formData, correo: e.target.value })}
@@ -154,11 +156,11 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 {editingId ? 'Nueva Contraseña (dejar en blanco para no cambiar)' : 'Contraseña *'}
               </label>
-              <input
+              <ValidatedField rule="newPassword" minLength={10}
                 type="password"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder="••••••••"
+                placeholder="10 caracteres, mayúsculas, minúsculas y números"
                 className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
                 {...(!editingId && { required: true })}
               />
@@ -166,7 +168,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Rol / Permisos *</label>
-              <select
+              <ValidatedField rule="select" as="select"
                 value={formData.rol}
                 onChange={(e) => setFormData({ ...formData, rol: e.target.value })}
                 className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
@@ -174,7 +176,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                 <option value="Administrador">Administrador (Acceso Total)</option>
                 <option value="Oficial">Oficial de Crédito (Apertura y Clientes)</option>
                 <option value="Cajero">Cajero (Cobranza y Arqueo)</option>
-              </select>
+              </ValidatedField>
             </div>
           </div>
 
@@ -186,7 +188,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
               {editingId ? 'Guardar Cambios' : 'Registrar Usuario'}
             </button>
           </div>
-        </form>
+        </ValidatedForm>
 
         {/* Lista de Usuarios */}
         <div>

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { db } from '../db/database.js';
+import { db, runInTransaction } from '../db/database.js';
+import { AVATAR_PRESETS, normalizeProfilePhoto } from '../../shared/profileAvatar.js';
 
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000;
 const VALID_ROLES = new Set(['Administrador', 'Oficial', 'Cajero']);
@@ -24,6 +25,15 @@ const validateEmail = (email) => {
     throw new Error('El correo electrónico no es válido.');
   }
 };
+
+async function protectLastAdministrator(id, { rol, estado }) {
+  await db.prepare('SELECT pg_advisory_xact_lock(?)').get(91829);
+  const current = await db.prepare('SELECT rol, estado FROM usuarios WHERE id = ?').get(id);
+  if (current?.rol !== 'Administrador' || current.estado !== 'Activo') return;
+  if ((rol || current.rol) === 'Administrador' && (estado || current.estado) === 'Activo') return;
+  const remaining = await db.prepare("SELECT COUNT(*) AS total FROM usuarios WHERE rol = 'Administrador' AND estado = 'Activo' AND id <> ?").get(id);
+  if (Number(remaining.total) === 0) throw new Error('Debe quedar al menos un administrador activo.');
+}
 
 export const authService = {
   /**
@@ -96,7 +106,7 @@ export const authService = {
    * Valida un token de sesión
    */
   async verifyToken(token) {
-    if (!token) return null;
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return null;
     const tokenHash = hashToken(token);
     const session = await db.prepare(`
       SELECT
@@ -190,6 +200,7 @@ export const authService = {
    * Actualizar usuario
    */
   async update(id, { nombre, correo, password, rol, estado }) {
+    return runInTransaction(async () => {
     const user = await this.getById(id);
     if (!user) {
       throw new Error('Usuario no encontrado.');
@@ -201,14 +212,19 @@ export const authService = {
     if (estado && !['Activo', 'Inactivo'].includes(estado)) {
       throw new Error('Estado inválido.');
     }
+    await protectLastAdministrator(id, { rol, estado });
+    if (correo?.trim()) {
+      const duplicate = await db.prepare('SELECT id FROM usuarios WHERE LOWER(correo) = ? AND id <> ?').get(correo.trim().toLowerCase(), id);
+      if (duplicate) throw new Error('El correo ya está registrado por otro usuario.');
+    }
 
     let updateSql = 'UPDATE usuarios SET nombre = COALESCE(?, nombre), correo = COALESCE(?, correo), rol = COALESCE(?, rol), estado = COALESCE(?, estado)';
-    const params = [nombre ? nombre.trim() : null, correo ? correo.trim() : null, rol || null, estado || null];
+    const params = [nombre ? nombre.trim() : null, correo === undefined ? null : correo.trim().toLowerCase(), rol || null, estado || null];
 
     if (password && password.trim()) {
-      validatePassword(password.trim());
+      validatePassword(password);
       const salt = this.generateSalt();
-      const hash = this.hashPassword(password.trim(), salt);
+      const hash = this.hashPassword(password, salt);
       updateSql += ', password_hash = ?, salt = ?';
       params.push(hash, salt);
     }
@@ -221,20 +237,24 @@ export const authService = {
       await db.prepare('DELETE FROM sesiones_auth WHERE usuario_id = ?').run(id);
     }
     return await this.getById(id);
+    });
   },
 
   /**
    * Inactivación lógica del usuario
    */
   async setEstado(id, estado) {
+    return runInTransaction(async () => {
     if (!['Activo', 'Inactivo'].includes(estado)) {
       throw new Error('Estado inválido.');
     }
+    await protectLastAdministrator(id, { estado });
     await db.prepare('UPDATE usuarios SET estado = ? WHERE id = ?').run(estado, id);
     if (estado === 'Inactivo') {
       await db.prepare('DELETE FROM sesiones_auth WHERE usuario_id = ?').run(id);
     }
     return await this.getById(id);
+    });
   },
 
   /**
@@ -273,15 +293,25 @@ export const authService = {
    * Actualizar foto de perfil (Base64 o URL)
    */
   async actualizarFoto(userId, foto) {
+    if (foto != null && typeof foto !== 'string') throw new Error('Seleccione una imagen válida.');
+    foto = normalizeProfilePhoto(foto);
     if (foto) {
       const value = String(foto);
-      const allowedRemote = /^https:\/\/images\.unsplash\.com\//i.test(value);
+      const allowedPreset = AVATAR_PRESETS.includes(value);
       const dataMatch = value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
-      if (!allowedRemote && !dataMatch) {
+      if (!allowedPreset && !dataMatch) {
         throw new Error('La foto debe ser una imagen PNG, JPEG o WebP válida.');
       }
       if (dataMatch && Buffer.byteLength(dataMatch[2], 'base64') > 2 * 1024 * 1024) {
         throw new Error('La imagen debe pesar 2 MB o menos.');
+      }
+      if (dataMatch) {
+        const bytes = Buffer.from(dataMatch[2], 'base64');
+        const kind = dataMatch[1].toLowerCase();
+        const valid = kind === 'png' ? bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+          : kind === 'jpeg' ? bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+          : bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+        if (!valid) throw new Error('El contenido del archivo no corresponde a una imagen válida.');
       }
     }
     await db.prepare('UPDATE usuarios SET foto = ? WHERE id = ?').run(foto || null, userId);
@@ -293,6 +323,7 @@ export const authService = {
    * Actualizar datos personales de perfil
    */
   async actualizarPerfil(userId, { nombre, correo }) {
+    validateEmail(correo);
     if (!nombre || !nombre.trim()) {
       throw new Error('El nombre no puede estar vacío.');
     }

@@ -1,3 +1,6 @@
+import { useProfileDialog } from '../utils/useProfileDialog';
+import ValidatedForm from './ValidatedForm';
+import ValidatedField from './ValidatedField';
 import React, { useState, useRef } from 'react';
 import { 
   KeyRound, 
@@ -24,6 +27,7 @@ import { AVATAR_PRESETS, normalizeProfilePhoto } from '../utils/profileAvatar';
 // 1. MODAL CAMBIAR CONTRASEÑA
 // =========================================================================
 export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
+  const dialogRef = useProfileDialog(isOpen, onClose);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -68,7 +72,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
   };
 
   return (
-    <div className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar contraseña">
+    <div ref={dialogRef} className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar contraseña">
       <div className="nc-profile-modal-surface w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
         {/* Header */}
         <div className="nc-profile-modal-header flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
@@ -84,6 +88,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar diálogo"
             className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -91,7 +96,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="nc-profile-modal-content p-6 space-y-4">
+        <ValidatedForm onSubmit={handleSubmit} className="nc-profile-modal-content p-6 space-y-4">
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -104,7 +109,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
               Contraseña Actual
             </label>
             <div className="relative">
-              <input
+              <ValidatedField rule="password"
                 type={showCurrent ? 'text' : 'password'}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -127,13 +132,13 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
               Nueva Contraseña
             </label>
             <div className="relative">
-              <input
+              <ValidatedField rule="newPassword"
                 type={showNew ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
+                placeholder="10 caracteres, mayúsculas, minúsculas y números"
                 required
-                minLength={6}
+                minLength={10}
                 className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 focus:border-emerald-700 transition-all font-mono"
               />
               <button
@@ -151,7 +156,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
               Confirmar Nueva Contraseña
             </label>
             <div className="relative">
-              <input
+              <ValidatedField rule="password" matchValue={newPassword}
                 type={showConfirm ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -186,7 +191,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
               {isLoading ? 'Actualizando...' : 'Guardar Nueva Contraseña'}
             </button>
           </div>
-        </form>
+        </ValidatedForm>
       </div>
     </div>
   );
@@ -196,45 +201,48 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
 // 2. MODAL CAMBIAR FOTO DE PERFIL
 // =========================================================================
 export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, onNotify }) {
+  const dialogRef = useProfileDialog(isOpen, onClose);
   const [fotoPreview, setFotoPreview] = useState(normalizeProfilePhoto(currentUser?.foto));
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const photoRequest = useRef(0);
   const fileInputRef = useRef(null);
 
   if (!isOpen) return null;
 
   const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
+    const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setError('Por favor seleccione un archivo de imagen válido.');
-      return;
+    const request = ++photoRequest.current;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      onNotify?.('Use una imagen PNG, JPEG o WebP.', 'error'); return;
     }
-
-    if (file.size > 2 * 1024 * 1024) {
-      setError('La imagen debe pesar menos de 2MB.');
-      return;
-    }
-
-    setError('');
+    if (file.size > 2 * 1024 * 1024) { onNotify?.('La imagen debe pesar 2 MB o menos.', 'error'); return; }
     const reader = new FileReader();
-    reader.onload = (event) => {
-      setFotoPreview(event.target.result);
+    reader.onerror = () => onNotify?.('No se pudo leer la imagen.', 'error');
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => onNotify?.('El archivo no contiene una imagen válida.', 'error');
+      image.onload = () => {
+        if (request !== photoRequest.current) return;
+        if (image.naturalWidth * image.naturalHeight > 25000000) {
+          onNotify?.('La imagen es demasiado grande. Reduzca sus dimensiones.', 'error'); return;
+        }
+        setFotoPreview(reader.result);
+      };
+      image.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
 
   const handleSave = async () => {
     setIsLoading(true);
-    setError('');
     try {
       const res = await api.actualizarFoto(fotoPreview);
       onUpdateUser?.(res.data);
       onNotify?.('Foto de perfil actualizada exitosamente.', 'success');
       onClose();
     } catch (err) {
-      setError(err.message || 'Error al guardar la foto.');
+      onNotify?.(err.message || 'No se pudo guardar la foto.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -249,7 +257,7 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
     : 'US';
 
   return (
-    <div className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar foto de perfil">
+    <div ref={dialogRef} className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Cambiar foto de perfil">
       <div className="nc-profile-modal-surface w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
         {/* Header */}
         <div className="nc-profile-modal-header flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
@@ -265,6 +273,7 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar diálogo"
             className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -273,13 +282,6 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
 
         {/* Content */}
         <div className="nc-profile-modal-content p-6 space-y-5">
-          {error && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center space-x-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
           {/* Preview Central */}
           <div className="flex flex-col items-center justify-center space-y-3">
             <div className="relative group">
@@ -297,8 +299,9 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute bottom-1 right-1 p-2 rounded-full bg-[#1f5b4b] text-white shadow-lg hover:bg-[#17483c] transition-all cursor-pointer ring-2 ring-white"
+                className="nc-photo-picker absolute bottom-1 right-1 p-2 rounded-full bg-[#1f5b4b] text-white shadow-lg hover:bg-[#17483c] transition-all cursor-pointer ring-2 ring-white"
                 title="Subir archivo desde el equipo"
+                aria-label="Subir archivo desde el equipo"
               >
                 <Upload className="w-4 h-4" />
               </button>
@@ -312,7 +315,7 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               className="hidden"
             />
           </div>
@@ -383,6 +386,7 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
 // 3. MODAL DETALLES DEL PERFIL
 // =========================================================================
 export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser, onNotify }) {
+  const dialogRef = useProfileDialog(isOpen, onClose);
   const [nombre, setNombre] = useState(currentUser?.nombre || '');
   const [correo, setCorreo] = useState(currentUser?.correo || '');
   const [isLoading, setIsLoading] = useState(false);
@@ -416,7 +420,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
     : 'US';
 
   return (
-    <div className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Detalles del perfil">
+    <div ref={dialogRef} className="nc-profile-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Detalles del perfil">
       <div className="nc-profile-modal-surface w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all animate-in zoom-in-95">
         {/* Header */}
         <div className="nc-profile-modal-header flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">
@@ -432,6 +436,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar diálogo"
             className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -439,7 +444,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="nc-profile-modal-content p-6 space-y-4">
+        <ValidatedForm onSubmit={handleSubmit} className="nc-profile-modal-content p-6 space-y-4">
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -477,7 +482,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <ValidatedField rule="name"
                 type="text"
                 value={nombre}
                 onChange={(e) => setNombre(sanitizePersonName(e.target.value))}
@@ -495,7 +500,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <ValidatedField rule="email"
                 type="email"
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
@@ -537,7 +542,7 @@ export function PerfilDetallesModal({ isOpen, onClose, currentUser, onUpdateUser
               {isLoading ? 'Guardando...' : 'Guardar Cambios'}
             </button>
           </div>
-        </form>
+        </ValidatedForm>
       </div>
     </div>
   );

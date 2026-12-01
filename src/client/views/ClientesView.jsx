@@ -1,3 +1,6 @@
+import ValidatedForm from '../components/ValidatedForm';
+import ValidatedField from '../components/ValidatedField';
+import { formatDocument, clientErrors } from '../../shared/fieldValidation.js';
 import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { 
   Users, 
@@ -21,7 +24,6 @@ import {
   preventInvalidPositiveNumberKey,
   formatPhoneNumber,
   sanitizeDocumentId,
-  sanitizeNumericDocumentId,
   sanitizePersonName
 } from '../utils/inputValidation';
 
@@ -30,6 +32,7 @@ const ClienteUbicacionMap = lazy(() => import('../components/ClienteUbicacionMap
 
 export const ClientesView = ({ onNotify }) => {
   // Estado del formulario
+  const [fieldErrors, setFieldErrors] = useState({});
   const [activeTab, setActiveTab] = useState('generales'); // generales, direccion, telefonos, garante, laborales, referencias, familiares
   const [catalogos, setCatalogos] = useState({ tiposDocumento: [], nacionalidades: [] });
   const [isConsultModalOpen, setIsConsultModalOpen] = useState(false);
@@ -41,6 +44,8 @@ export const ClientesView = ({ onNotify }) => {
   const [ultimaDireccionGeocodificada, setUltimaDireccionGeocodificada] = useState('');
   const [nivelUbicacion, setNivelUbicacion] = useState(null);
   const geocodingInFlightRef = useRef(false);
+  const clientRequest = useRef(0);
+  const guarantorRequest = useRef(0);
   const [garanteReadOnly, setGaranteReadOnly] = useState(false);
 
   // Form State Inicial
@@ -120,26 +125,11 @@ export const ClientesView = ({ onNotify }) => {
   }, []);
 
   // Formateador de Cédula en vivo (000-0000000-0)
-  const formatDocumentoInput = (val, tipoId) => {
-    if (Number(tipoId) === 1) { // Cédula
-      if (val.includes('-')) return sanitizeNumericDocumentId(val);
-      const digits = val.replace(/\D/g, '').slice(0, 11);
-      if (digits.length <= 3) return digits;
-      if (digits.length <= 10) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-      return `${digits.slice(0, 3)}-${digits.slice(3, 10)}-${digits.slice(10, 11)}`;
-    } else if (Number(tipoId) === 2) { // RNC
-      if (val.includes('-')) return sanitizeNumericDocumentId(val);
-      const digits = val.replace(/\D/g, '').slice(0, 9);
-      if (digits.length <= 1) return digits;
-      if (digits.length <= 3) return `${digits.slice(0, 1)}-${digits.slice(1)}`;
-      if (digits.length <= 8) return `${digits.slice(0, 1)}-${digits.slice(1, 3)}-${digits.slice(3)}`;
-      return `${digits.slice(0, 1)}-${digits.slice(1, 3)}-${digits.slice(3, 8)}-${digits.slice(8, 9)}`;
-    }
-    return sanitizeDocumentId(val);
-  };
+  const formatDocumentoInput = formatDocument;
 
   // Búsqueda inversa: al digitar documento del cliente, verificar si ya existe como garante
   const handleClienteDocChange = async (e) => {
+    const request = ++clientRequest.current;
     const formatted = formatDocumentoInput(e.target.value, formData.tipo_documento_id);
     setFormData(prev => ({ ...prev, numero_documento: formatted }));
 
@@ -150,6 +140,7 @@ export const ClientesView = ({ onNotify }) => {
         (Number(formData.tipo_documento_id) === 3 && formatted.length >= 6)) {
       try {
         const res = await api.getClienteByDoc(formatted);
+        if (request !== clientRequest.current) return;
         if (res.data) {
           // Ya existe en el sistema! Cargar datos automáticamente para no digitar dos veces
           if (!formData.id || formData.id !== res.data.id) {
@@ -167,6 +158,7 @@ export const ClientesView = ({ onNotify }) => {
   // (a) Valida que no sea el mismo documento del cliente
   // (b) Consulta si ya existe en el sistema. Si existe, llena automáticamente en modo solo lectura
   const handleGaranteDocChange = async (e) => {
+    const request = ++guarantorRequest.current;
     const formatted = formatDocumentoInput(e.target.value, formData.garante_datos.tipo_documento_id);
     
     // Validación (a): No puede ser el mismo del cliente
@@ -189,6 +181,7 @@ export const ClientesView = ({ onNotify }) => {
         (Number(formData.garante_datos.tipo_documento_id) === 3 && formatted.length >= 6)) {
       try {
         const res = await api.getClienteByDoc(formatted);
+        if (request !== guarantorRequest.current) return;
         if (res.data) {
           if (res.data.id === formData.id) {
             if (onNotify) onNotify('El cliente no puede ser su propio garante.', 'error');
@@ -223,6 +216,9 @@ export const ClientesView = ({ onNotify }) => {
   };
 
   const handleReset = () => {
+    clientRequest.current++;
+    guarantorRequest.current++;
+    setFieldErrors({});
     setFormData(initialFormState);
     setUltimaDireccionGeocodificada('');
     setNivelUbicacion(null);
@@ -454,6 +450,15 @@ export const ClientesView = ({ onNotify }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    const errors = clientErrors(formData);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      const first = Object.keys(errors)[0];
+      const tab = first.startsWith('garante') ? 'garante' : first.startsWith('telefonos') ? 'telefonos' : first.startsWith('referencias') ? 'referencias' : first.startsWith('familiares') ? 'familiares' : first.startsWith('laborales') ? 'laborales' : first === 'direccion' ? 'direccion' : 'generales';
+      setActiveTab(tab);
+      onNotify?.('Revise los campos indicados: ' + errors[first], 'error');
+      return;
+    }
     // 1. Validaciones requeridas de la especificación
     if (!formData.numero_documento || !formData.nombres || !formData.apellidos || !formData.direccion) {
       if (onNotify) onNotify('Por favor complete los campos obligatorios de datos generales y dirección.', 'error');
@@ -636,7 +641,7 @@ export const ClientesView = ({ onNotify }) => {
       </div>
 
       {/* Form Content Area */}
-      <form onSubmit={handleSubmit} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs min-h-[420px]">
+      <ValidatedForm noValidate onChangeCapture={() => setFieldErrors({})} onSubmit={handleSubmit} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs min-h-[420px]">
         {/* ======================================================== */}
         {/* TAB 1: DATOS GENERALES */}
         {/* ======================================================== */}
@@ -646,20 +651,20 @@ export const ClientesView = ({ onNotify }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Documento *</label>
-                <select
+                <ValidatedField rule="select" as="select" externalError={fieldErrors["tipo_documento_id"]}
                   value={formData.tipo_documento_id}
-                  onChange={(e) => setFormData({ ...formData, tipo_documento_id: Number(e.target.value) })}
+                  onChange={(e) => setFormData({ ...formData, tipo_documento_id: Number(e.target.value), numero_documento: '' })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
                 >
                   {catalogos.tiposDocumento.map(td => (
                     <option key={td.id} value={td.id}>{td.nombre}</option>
                   ))}
-                </select>
+                </ValidatedField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Número de Documento *</label>
-                <input
+                <ValidatedField rule="document" documentType={formData.tipo_documento_id} externalError={fieldErrors["numero_documento"]}
                   type="text"
                   required
                   value={formData.numero_documento}
@@ -677,7 +682,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nacionalidad *</label>
-                <select
+                <ValidatedField rule="select" as="select" externalError={fieldErrors["nacionalidad_id"]}
                   value={formData.nacionalidad_id}
                   onChange={(e) => setFormData({ ...formData, nacionalidad_id: Number(e.target.value) })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
@@ -685,12 +690,12 @@ export const ClientesView = ({ onNotify }) => {
                   {catalogos.nacionalidades.map(n => (
                     <option key={n.id} value={n.id}>{n.nombre}</option>
                   ))}
-                </select>
+                </ValidatedField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nombres *</label>
-                <input
+                <ValidatedField rule="name" externalError={fieldErrors["nombres"]}
                   type="text"
                   required
                   value={formData.nombres}
@@ -703,7 +708,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Apellidos *</label>
-                <input
+                <ValidatedField rule="name" externalError={fieldErrors["apellidos"]}
                   type="text"
                   required
                   value={formData.apellidos}
@@ -716,7 +721,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Fecha de Nacimiento *</label>
-                <input
+                <ValidatedField rule="birthDate" externalError={fieldErrors["fecha_nacimiento"]}
                   type="date"
                   required
                   value={formData.fecha_nacimiento}
@@ -727,7 +732,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Estado Civil *</label>
-                <select
+                <ValidatedField rule="select" as="select" externalError={fieldErrors["estado_civil"]}
                   value={formData.estado_civil}
                   onChange={(e) => setFormData({ ...formData, estado_civil: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
@@ -737,12 +742,12 @@ export const ClientesView = ({ onNotify }) => {
                   <option value="Unión Libre">Unión Libre</option>
                   <option value="Divorciado">Divorciado(a)</option>
                   <option value="Viudo">Viudo(a)</option>
-                </select>
+                </ValidatedField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
-                <input
+                <ValidatedField rule="email" externalError={fieldErrors["correo"]}
                   type="email"
                   value={formData.correo}
                   onChange={(e) => setFormData({ ...formData, correo: e.target.value })}
@@ -753,7 +758,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Límite de Crédito (RD$) *</label>
-                <input
+                <ValidatedField rule="money" externalError={fieldErrors["limite_credito"]}
                   type="number"
                   min="0"
                   step="1000"
@@ -767,7 +772,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Clasificación Crediticia</label>
-                <select
+                <ValidatedField rule="select" as="select" externalError={fieldErrors["clasificacion"]}
                   value={formData.clasificacion}
                   onChange={(e) => setFormData({ ...formData, clasificacion: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
@@ -775,19 +780,19 @@ export const ClientesView = ({ onNotify }) => {
                   <option value="Excelente">Excelente (A)</option>
                   <option value="Bueno">Bueno (B)</option>
                   <option value="Regular">Regular (C)</option>
-                </select>
+                </ValidatedField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Estado en el Sistema</label>
-                <select
+                <ValidatedField rule="select" as="select" externalError={fieldErrors["estado"]}
                   value={formData.estado}
                   onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
                 >
                   <option value="Activo">Activo</option>
                   <option value="Inactivo">Inactivo (Inactivación lógica)</option>
-                </select>
+                </ValidatedField>
               </div>
             </div>
           </div>
@@ -814,7 +819,7 @@ export const ClientesView = ({ onNotify }) => {
                       {isGeocoding ? 'Ubicando…' : 'Ubicar en el mapa'}
                     </button>
                   </div>
-                  <textarea
+                  <ValidatedField rule="text" as="textarea" externalError={fieldErrors["direccion"]}
                     required
                     rows="3"
                     value={formData.direccion}
@@ -827,7 +832,7 @@ export const ClientesView = ({ onNotify }) => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Puntos de Referencia e Indicaciones</label>
-                  <textarea
+                  <ValidatedField rule="text" as="textarea" externalError={fieldErrors["referencia_direccion"]}
                     rows="2"
                     value={formData.referencia_direccion}
                     onChange={(e) => setFormData({ ...formData, referencia_direccion: e.target.value })}
@@ -927,7 +932,7 @@ export const ClientesView = ({ onNotify }) => {
               {formData.telefonos.map((tel, idx) => (
                 <div key={idx} className="flex items-center space-x-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <div className="w-32">
-                    <select
+                    <ValidatedField rule="select" as="select"
                       value={tel.tipo}
                       onChange={(e) => {
                         const updated = [...formData.telefonos];
@@ -939,11 +944,11 @@ export const ClientesView = ({ onNotify }) => {
                       <option value="celular">Celular</option>
                       <option value="casa">Casa</option>
                       <option value="trabajo">Trabajo</option>
-                    </select>
+                    </ValidatedField>
                   </div>
 
                   <div className="flex-1">
-                    <input
+                    <ValidatedField rule="phone" externalError={fieldErrors['telefonos.' + idx + '.numero']}
                       type="tel"
                       inputMode="numeric"
                       maxLength="19"
@@ -1023,24 +1028,24 @@ export const ClientesView = ({ onNotify }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Documento Garante *</label>
-                <select
+                <ValidatedField rule="select" as="select" externalError={fieldErrors["garante_datos.tipo_documento_id"]}
                   disabled={garanteReadOnly}
                   value={formData.garante_datos.tipo_documento_id}
                   onChange={(e) => setFormData({
                     ...formData,
-                    garante_datos: { ...formData.garante_datos, tipo_documento_id: Number(e.target.value) }
+                    garante_datos: { ...formData.garante_datos, tipo_documento_id: Number(e.target.value), numero_documento: '' }
                   })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white disabled:bg-slate-100"
                 >
                   {catalogos.tiposDocumento.map(td => (
                     <option key={td.id} value={td.id}>{td.nombre}</option>
                   ))}
-                </select>
+                </ValidatedField>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Documento del Garante *</label>
-                <input
+                <ValidatedField rule="document" documentType={formData.garante_datos.tipo_documento_id} externalError={fieldErrors["garante_datos.numero_documento"]}
                   type="text"
                   required
                   disabled={garanteReadOnly}
@@ -1058,7 +1063,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nombres del Garante *</label>
-                <input
+                <ValidatedField rule="name" externalError={fieldErrors["garante_datos.nombres"]}
                   type="text"
                   required
                   disabled={garanteReadOnly}
@@ -1074,7 +1079,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Apellidos del Garante *</label>
-                <input
+                <ValidatedField rule="name" externalError={fieldErrors["garante_datos.apellidos"]}
                   type="text"
                   required
                   disabled={garanteReadOnly}
@@ -1090,7 +1095,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono Garante</label>
-                <input
+                <ValidatedField rule="phone" externalError={fieldErrors["garante_datos.telefono"]}
                   type="tel"
                   inputMode="numeric"
                   maxLength="19"
@@ -1107,7 +1112,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
-                <input
+                <ValidatedField rule="email" externalError={fieldErrors["garante_datos.correo"]}
                   type="email"
                   disabled={garanteReadOnly}
                   value={formData.garante_datos.correo}
@@ -1122,7 +1127,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div className="sm:col-span-2 lg:col-span-3">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Dirección del Garante</label>
-                <input
+                <ValidatedField rule="text" externalError={fieldErrors["garante_datos.direccion"]}
                   type="text"
                   disabled={garanteReadOnly}
                   value={formData.garante_datos.direccion}
@@ -1147,7 +1152,7 @@ export const ClientesView = ({ onNotify }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nombre de la Empresa *</label>
-                <input
+                <ValidatedField rule="text" externalError={fieldErrors["laborales.empresa"]}
                   type="text"
                   value={formData.laborales.empresa}
                   onChange={(e) => setFormData({
@@ -1161,7 +1166,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo u Ocupación *</label>
-                <input
+                <ValidatedField rule="text" externalError={fieldErrors["laborales.cargo_ocupacion"]}
                   type="text"
                   value={formData.laborales.cargo_ocupacion}
                   onChange={(e) => setFormData({
@@ -1175,7 +1180,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Tiempo Laborando</label>
-                <input
+                <ValidatedField rule="text" externalError={fieldErrors["laborales.tiempo_laborando"]}
                   type="text"
                   value={formData.laborales.tiempo_laborando}
                   onChange={(e) => setFormData({
@@ -1189,7 +1194,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Sueldo / Ingreso Mensual (RD$) *</label>
-                <input
+                <ValidatedField rule="money" externalError={fieldErrors["laborales.sueldo"]}
                   type="number"
                   min="0"
                   step="100"
@@ -1206,7 +1211,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono de la Empresa</label>
-                <input
+                <ValidatedField rule="phone" externalError={fieldErrors["laborales.telefono_empresa"]}
                   type="tel"
                   inputMode="numeric"
                   maxLength="19"
@@ -1222,7 +1227,7 @@ export const ClientesView = ({ onNotify }) => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Dirección de la Empresa</label>
-                <input
+                <ValidatedField rule="text" externalError={fieldErrors["laborales.direccion_empresa"]}
                   type="text"
                   value={formData.laborales.direccion_empresa}
                   onChange={(e) => setFormData({
@@ -1253,7 +1258,7 @@ export const ClientesView = ({ onNotify }) => {
                   <span className="text-xs font-bold text-indigo-700 uppercase">Referencia #{idx + 1} *</span>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">Nombre Completo *</label>
-                    <input
+                    <ValidatedField rule="name" externalError={fieldErrors['referencias.' + idx + '.nombre']}
                       type="text"
                       required
                       value={ref.nombre}
@@ -1268,7 +1273,7 @@ export const ClientesView = ({ onNotify }) => {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">Teléfono de Contacto *</label>
-                    <input
+                    <ValidatedField rule="phone" externalError={fieldErrors['referencias.' + idx + '.telefono']}
                       type="tel"
                       inputMode="numeric"
                       maxLength="19"
@@ -1304,7 +1309,7 @@ export const ClientesView = ({ onNotify }) => {
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">Nombre</label>
-                    <input
+                    <ValidatedField rule="name" externalError={fieldErrors['familiares.' + idx + '.nombre']}
                       type="text"
                       value={fam.nombre}
                       onChange={(e) => {
@@ -1320,7 +1325,7 @@ export const ClientesView = ({ onNotify }) => {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">Parentesco</label>
-                      <input
+                      <ValidatedField rule="text" externalError={fieldErrors['familiares.' + idx + '.parentesco']}
                         type="text"
                         value={fam.parentesco}
                         onChange={(e) => {
@@ -1334,7 +1339,7 @@ export const ClientesView = ({ onNotify }) => {
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">Teléfono</label>
-                      <input
+                      <ValidatedField rule="phone" externalError={fieldErrors['familiares.' + idx + '.telefono']}
                         type="tel"
                         inputMode="numeric"
                         maxLength="19"
@@ -1352,7 +1357,7 @@ export const ClientesView = ({ onNotify }) => {
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">Dirección</label>
-                    <input
+                    <ValidatedField rule="text" externalError={fieldErrors['familiares.' + idx + '.direccion']}
                       type="text"
                       value={fam.direccion}
                       onChange={(e) => {
@@ -1369,7 +1374,7 @@ export const ClientesView = ({ onNotify }) => {
             </div>
           </div>
         )}
-      </form>
+      </ValidatedForm>
 
       {/* Modal de Consulta de Clientes (CONVENCIÓN DE MODIFICAR) */}
       <ModalDeConsulta

@@ -7718,3 +7718,36 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   }
 }
 
+
+/* La marca conserva el blanco y verde originales en ambos temas. */
+.nexo-logo { color:#fff; background:transparent !important; flex-shrink:0; }
+.nexo-logo--full { width:207px !important; height:44px !important; }
+.is-dark .nexo-logo,.theme-dark .nexo-logo,.sgp-theme-dark .nexo-logo { color:#fff !important; }
+.nc-receipt-a4 .nexo-logo,.nc-receipt-pos .nexo-logo,.legal-document-page .nexo-logo { color:#fff !important; }
+@media print { .nexo-logo { color:#fff !important; } }
+
+/* Los errores no deben desplazar iconos internos ni perder contraste en oscuro. */
+.app-shell.theme-dark main :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+.sgp-theme-dark .nc-modal-root :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color:#14201b !important;
+  color:#f1f6f3 !important;
+  border-color:#40574b;
+  color-scheme:dark;
+}
+
+/* Notificaciones breves, sin texto de error debajo de los campos. */
+.nc-notice-stack { position:fixed; right:20px; bottom:20px; z-index:10000; display:flex; flex-direction:column; gap:8px; width:min(350px,calc(100vw - 32px)); pointer-events:none; }
+.nc-notice { display:flex; align-items:flex-start; gap:10px; padding:13px 15px; border:1px solid #d2ded7; border-radius:12px; color:#153c2b; background:#fff; box-shadow:0 8px 30px #0002; font-size:13px; line-height:1.45; pointer-events:auto; }
+.nc-notice>svg { flex:none; margin-top:1px; }
+.nc-notice>span { flex:1; }
+.nc-notice>button { background:transparent; border:0; padding:0; color:inherit; cursor:pointer; }
+.nc-notice--error { border-left:4px solid #d92d20; }
+.nc-notice--success { border-left:4px solid #16805a; }
+.sgp-theme-dark .nc-notice { background:#20362b; color:#f5faf7; border-color:#4d6357; }
+.nc-profile-modal .nc-profile-modal-content button.nc-photo-picker,
+.nc-profile-modal .nc-profile-modal-content button.nc-photo-picker:hover,
+.nc-profile-modal .nc-profile-modal-content button.nc-photo-picker:focus-visible { background:#fff !important; color:#173e2c !important; border:1px solid #cdd8d1 !important; }
+.nc-profile-modal .nc-profile-modal-content button.nc-photo-picker svg { color:#173e2c !important; }
+
+.app-shell.theme-dark .nc-profile-modal .nc-profile-modal-content button.nc-photo-picker,
+.app-shell.theme-dark .nc-profile-modal .nc-profile-modal-content button.nc-photo-picker:is(:hover,:focus-visible) { background:#fff !important; color:#173e2c !important; }
