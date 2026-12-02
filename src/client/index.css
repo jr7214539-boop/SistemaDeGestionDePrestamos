@@ -11904,6 +11904,76 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   background: var(--nc-surface);
 }
 
+/* Las reglas del encabezado oscuro eran globales y dejaban blancos los textos en modo claro. */
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar {
+  color: var(--nc-ink) !important;
+  border-bottom: 1px solid var(--nc-border);
+  background: var(--nc-surface) !important;
+  box-shadow: 0 8px 24px -22px rgba(23, 54, 41, .45);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar > button:first-child {
+  color: var(--nc-ink) !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nexo-logo--full {
+  color: var(--nc-ink) !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button:not(.nc-nav-active),
+.app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button:not(.nc-nav-active) {
+  color: #496354 !important;
+  background: transparent !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button:not(.nc-nav-active) svg,
+.app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button:not(.nc-nav-active) svg {
+  color: #617b6b !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button:not(.nc-nav-active):is(:hover, :focus-visible),
+.app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button:not(.nc-nav-active):is(:hover, :focus-visible) {
+  color: #173629 !important;
+  background: #e7f1e9 !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button.nc-nav-active,
+.app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button.nc-nav-active {
+  color: #fff !important;
+  background: #2e6b5b !important;
+  box-shadow: 0 4px 12px -10px rgba(23, 54, 41, .6) !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .border-l {
+  border-color: #c7ddce !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger {
+  color: #173629 !important;
+  background: transparent !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger :is(p, svg) {
+  color: inherit !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger p:last-child,
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger>svg {
+  color: #617b6b !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger:is(:hover, :focus-visible),
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger[aria-expanded="true"] {
+  color: #173629 !important;
+  background: #e7f1e9 !important;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar button.bg-white {
+  color: #496354 !important;
+  border-color: #c7ddce !important;
+  background: #e7f1e9 !important;
+}
+
 .app-shell.theme-light:not([data-view="dashboard"]) main {
   color: var(--nc-ink);
   background: var(--nc-canvas);
