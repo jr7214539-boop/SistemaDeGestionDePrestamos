@@ -26,17 +26,17 @@ export default function ConsultasView({ currentUser, onNotify, onNavigate, onOpe
     catch(error){onNotify?.(error.message,'error');}
   };
   const role=currentUser?.rol || 'Oficial';
-  const actions=row=><div className="flex flex-wrap gap-2">
-    <button className="nc-record-button" onClick={()=>open(row)}>Detalle</button>
+  const actions=row=><div className="nc-loan-actions">
+    <button className="nc-record-button" onClick={()=>open(row)} aria-label={`Ver detalle del préstamo ${row.numero}`}>Detalle</button>
     {['Administrador','Oficial'].includes(role) && <EditButton onClick={()=>onNavigate('clientes',row.cliente_id)} label={'Editar cliente: '+(row.cliente_nombre_completo || row.cliente_nombres || row.cliente_id)} />}
     {row.estado==='Activo' && ['Administrador','Cajero'].includes(role) && <button className="nc-record-button" onClick={()=>onNavigate('recibos',row.id)}>Cobrar</button>}
     {row.estado==='Activo' && ['Administrador','Oficial'].includes(role) && <button className="nc-record-button" onClick={()=>onNavigate('renovacion',row.cliente_id)}>Renovar</button>}
   </div>;
   return <div className="space-y-4"><div className="nc-module-header bg-white p-5 rounded-2xl border border-slate-200"><h2 className="text-xl font-bold">{title}</h2><p className="text-sm mt-1">Busque por número, cliente o documento y abra la operación que necesita.</p></div>
-    <RecordTable rows={rows} loading={loading} onRefresh={()=>load(query)} onOpen={open} onSearchChange={setQuery} placeholder="Buscar préstamo, cliente o documento" columns={[
-      {header:'Préstamo',accessor:'numero'}, {header:'Cliente',accessor:'cliente_nombre_completo'},
-      {header:'Documento',accessor:'cliente_documento'}, {header:'Monto',render:r=>money(r.monto)},
-      {header:'Capital pendiente',render:r=>money(r.capital_pendiente)}, {header:'Estado',accessor:'estado'}, {header:'Acciones',render:actions}
+    <RecordTable rows={rows} loading={loading} onRefresh={()=>load(query)} onOpen={open} onSearchChange={setQuery} placeholder="Buscar préstamo, cliente o documento" tableClassName="nc-loan-record-table" columns={[
+      {header:'Préstamo',accessor:'numero',className:'nc-loan-contract'}, {header:'Cliente',accessor:'cliente_nombre_completo',className:'nc-loan-client'},
+      {header:'Documento',accessor:'cliente_documento',className:'nc-loan-document'}, {header:'Monto',render:r=>money(r.monto),className:'nc-loan-amount'},
+      {header:'Capital pendiente',render:r=>money(r.capital_pendiente),className:'nc-loan-balance'}, {header:'Estado',accessor:'estado',className:'nc-loan-status'}, {header:'Acciones',render:actions,className:'nc-loan-actions-cell'}
     ]}/>
     <Modal isOpen={Boolean(detail)} onClose={()=>{detailRequest.current++;setDetail(null);}} title={detail ? 'Préstamo '+detail.numero : 'Préstamo'} maxWidth="max-w-5xl">
       {detail && <div className="space-y-5"><p className="font-bold">{detail.cliente_nombre_completo || `${detail.cliente_nombres} ${detail.cliente_apellidos}`}</p>

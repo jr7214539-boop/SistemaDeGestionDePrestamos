@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function RecordTable({ rows, columns, loading, onRefresh, onOpen, onSearchChange, placeholder = 'Buscar', }) {
+export default function RecordTable({ rows, columns, loading, onRefresh, onOpen, onSearchChange, placeholder = 'Buscar', tableClassName = '' }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
@@ -14,9 +14,9 @@ export default function RecordTable({ rows, columns, loading, onRefresh, onOpen,
       <select aria-label="Filtrar por estado" value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}} className="border border-slate-300 rounded-xl p-2 bg-white text-sm"><option value="">Todos los estados</option>{[...new Set(rows.map(r=>r.estado).filter(Boolean))].map(state=><option key={state}>{state}</option>)}</select>
       <button className="nc-record-button" disabled={loading} onClick={onRefresh}>Actualizar</button>
     </div>
-    <div className="overflow-x-auto"><table className="w-full text-left text-sm" aria-label="Listado de registros" aria-busy={loading}>
-      <thead><tr>{columns.map(c=><th key={c.header} className="border-b border-slate-200 p-3 whitespace-nowrap">{c.header}</th>)}</tr></thead>
-      <tbody>{loading ? <tr><td colSpan={columns.length} className="p-6 text-center">Cargando…</td></tr> : filtered.slice(current*15,current*15+15).map(row=><tr key={row.id} onDoubleClick={()=>onOpen?.(row)} className="border-b border-slate-100">{columns.map(c=><td key={c.header} className="p-3">{c.render ? c.render(row) : row[c.accessor]}</td>)}</tr>)}
+    <div className="overflow-x-auto"><table className={`w-full text-left text-sm ${tableClassName}`} aria-label="Listado de registros" aria-busy={loading}>
+      <thead><tr>{columns.map(c=><th key={c.header} className={`border-b border-slate-200 p-3 whitespace-nowrap ${c.className || ''}`}>{c.header}</th>)}</tr></thead>
+      <tbody>{loading ? <tr><td colSpan={columns.length} className="p-6 text-center">Cargando…</td></tr> : filtered.slice(current*15,current*15+15).map(row=><tr key={row.id} onDoubleClick={()=>onOpen?.(row)} className="border-b border-slate-100">{columns.map(c=><td key={c.header} className={`p-3 ${c.className || ''}`}>{c.render ? c.render(row) : row[c.accessor]}</td>)}</tr>)}
       {!loading && !filtered.length && <tr><td colSpan={columns.length} className="p-8 text-center">{rows.length ? 'No hay resultados para esta búsqueda.' : 'Todavía no hay registros.'}</td></tr>}</tbody>
     </table></div>
     <div className="flex flex-wrap justify-between items-center gap-3 text-sm"><span>{filtered.length} registros{rows.length === 500 && !onSearchChange ? ' · últimos 500 cargados' : ''}</span><div className="flex gap-3 items-center"><button disabled={current===0} onClick={()=>setPage(current-1)} className="nc-record-button">Anterior</button><span>{current+1} / {pages}</span><button disabled={current+1>=pages} onClick={()=>setPage(current+1)} className="nc-record-button">Siguiente</button></div></div>

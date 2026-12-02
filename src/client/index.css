@@ -11825,3 +11825,59 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
 .dark .nc-confirm-details dd {
   color: #f4f7f5;
 }
+
+.nc-loan-record-table .nc-loan-contract {
+  min-width: 145px;
+  white-space: nowrap;
+}
+
+.nc-loan-record-table .nc-loan-client {
+  min-width: 190px;
+}
+
+.nc-loan-record-table .nc-loan-document {
+  min-width: 132px;
+  white-space: nowrap;
+}
+
+.nc-loan-record-table .nc-loan-amount {
+  min-width: 125px;
+  white-space: nowrap;
+}
+
+.nc-loan-record-table .nc-loan-balance {
+  min-width: 155px;
+  white-space: nowrap;
+}
+
+.nc-loan-record-table .nc-loan-status {
+  min-width: 88px;
+  white-space: nowrap;
+}
+
+.nc-loan-record-table .nc-loan-actions-cell {
+  min-width: 270px;
+}
+
+.nc-loan-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: max-content;
+  min-width: 250px;
+}
+
+.nc-loan-actions .nc-record-button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 7px 9px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.nc-loan-actions .nc-edit-button {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+}
