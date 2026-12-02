@@ -1,8 +1,8 @@
 import ValidatedForm from './ValidatedForm';
 import ValidatedField from './ValidatedField';
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Modal } from './Modal';
-import { Printer, Share2, Mail, MessageSquare, Check, Copy, Download } from 'lucide-react';
+import { Printer, Share2, Mail, MessageSquare, Download } from 'lucide-react';
 import { api } from '../services/api';
 import NexoLogo from './NexoLogo';
 import { displayDate } from '../../shared/displayDate.js';
@@ -20,7 +20,6 @@ export function ReciboModal({ isOpen, onClose, recibo, onNotify }) {
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [emailDestino, setEmailDestino] = useState('');
   const [isSendingEmail, setIsSendingEmail] = useState(false);
-  const [copiedText, setCopiedText] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const documentoRef = useRef(null);
 
@@ -121,7 +120,7 @@ export function ReciboModal({ isOpen, onClose, recibo, onNotify }) {
 *BALANCE RESTANTE:* ${formatMoneda(recibo.balance_posterior)}
 ------------------------------------------
 Cajero: ${recibo.usuario_creacion || 'admin'}
-¡Gracias por su pago puntal!`;
+¡Gracias por su pago puntual!`;
   };
 
   const handleWhatsApp = async () => {
@@ -171,13 +170,6 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
     }
   };
 
-  const copyToClipboard = (texto) => {
-    navigator.clipboard.writeText(texto);
-    setCopiedText(true);
-    if (onNotify) onNotify('Recibo copiado al portapapeles.', 'success');
-    setTimeout(() => setCopiedText(false), 2500);
-  };
-
   const handleOpenEmail = () => {
     setEmailDestino(recibo.cliente_correo || '');
     setShowEmailModal(true);
@@ -216,22 +208,20 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               <button
                 type="button"
                 onClick={() => setFormato('POS80')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                  formato === 'POS80'
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${formato === 'POS80'
                     ? 'bg-white text-emerald-800 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 Ticket POS (80mm)
               </button>
               <button
                 type="button"
                 onClick={() => setFormato('A4')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                  formato === 'A4'
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${formato === 'A4'
                     ? 'bg-white text-emerald-800 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 Documento Formal (A4)
               </button>
@@ -268,10 +258,10 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
                 onClick={handleShare}
                 disabled={isGeneratingPdf}
                 className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer disabled:cursor-wait disabled:opacity-60"
-                title="Compartir / Copiar"
+                title="Compartir PDF"
               >
-                {copiedText ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-                <span>{copiedText ? 'Copiado' : 'Compartir'}</span>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Compartir</span>
               </button>
               <button
                 type="button"

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, RefreshCcw,
 } from 'lucide-react';
@@ -44,12 +44,13 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  const loadData = async () => {
+  const loadData = useCallback(async (notifyResult = false) => {
     setIsLoading(true);
     setLoadError('');
     try {
       const response = await api.getDashboard();
       setData(response.data);
+      if (notifyResult) onNotify?.('Los indicadores de cartera fueron actualizados.', 'query');
     } catch (error) {
       const message = error.message || 'No fue posible cargar la información del dashboard.';
       setData(null);
@@ -58,11 +59,13 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [onNotify]);
 
   useEffect(() => {
+    // Consulta inicial del resumen al montar el dashboard.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData();
-  }, []);
+  }, [loadData]);
 
   const formatMoneda = (value, decimals = 2) => `RD$${Number(value ?? 0).toLocaleString('es-DO', {
     minimumFractionDigits: decimals,
@@ -79,6 +82,7 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
     try {
       const response = await api.getPrestamoById(loan.id);
       onOpenContrato?.(response.data);
+      onNotify?.(`Contrato #${loan.numero} consultado correctamente.`, 'query');
     } catch (error) {
       onNotify?.(error.message, 'error');
     }
@@ -99,7 +103,7 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
         <AlertTriangle />
         <h2>No se pudo cargar el resumen</h2>
         <p>{loadError || 'El servidor no devolvió información del dashboard.'}</p>
-        <button type="button" onClick={loadData}><RefreshCcw /> Reintentar</button>
+        <button type="button" onClick={() => loadData(true)}><RefreshCcw /> Reintentar</button>
       </div>
     );
   }
@@ -138,7 +142,7 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
             <span>Última consulta</span>
             <strong>{data.horaCorte || 'Hora no disponible'}</strong>
           </div>
-          <button type="button" onClick={loadData} aria-label="Actualizar resumen de cartera">
+          <button type="button" onClick={() => loadData(true)} aria-label="Actualizar resumen de cartera">
             <RefreshCcw /> Actualizar
           </button>
         </div>

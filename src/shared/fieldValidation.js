@@ -36,7 +36,9 @@ export function fieldError(value, rule = 'text', { required = false, min, max, m
   if (rule === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'Ingrese un correo válido, por ejemplo nombre@dominio.com.';
   if (rule === 'name' && !/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u.test(text)) return 'Solo se admiten letras, espacios, tildes, apóstrofos, puntos y guiones.';
   if (rule === 'username' && !/^[\p{L}\p{M}\d._-]+$/u.test(text)) return 'El usuario admite letras, números, punto, guion y guion bajo, sin espacios.';
-  if (rule === 'newPassword' && (text.length < 6)) return 'Use al menos 6 caracteres.';
+  if (rule === 'newPassword' && (text.length < 10 || !/[a-z]/.test(text) || !/[A-Z]/.test(text) || !/\d/.test(text))) {
+    return 'Use 10 caracteres o más e incluya mayúscula, minúscula y número.';
+  }
   if (['money', 'number', 'integer', 'percent'].includes(rule)) {
     const number = Number(text);
     if (!/^\d+(\.\d+)?$/.test(text) || !Number.isFinite(number)) return 'Ingrese un número válido, sin signos negativos ni notación exponencial.';

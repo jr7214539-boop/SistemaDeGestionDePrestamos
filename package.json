@@ -18,6 +18,7 @@
     "export:sqlserver": "node scripts/generate_sqlserver_script.js"
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "clsx": "^2.1.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
@@ -28,6 +29,7 @@
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.16.0",
+    "maplibre-gl": "^6.20.0",
     "nodemailer": "^10.6.1",
     "pg": "^8.16.3",
     "react": "^19.0.0",

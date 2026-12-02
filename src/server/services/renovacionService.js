@@ -1,7 +1,8 @@
 import { db, runInTransaction } from '../db/database.js';
-import { todayISO } from '../../shared/fieldValidation.js';
 import { prestamoService } from './prestamoService.js';
 import { reciboService } from './reciboService.js';
+import { calcularMoraCuota } from '../utils/calculations.js';
+import { obtenerFechaSantoDomingo } from '../../shared/fechas.js';
 
 export const renovacionService = {
   /**
@@ -25,9 +26,10 @@ export const renovacionService = {
       ORDER BY p.id ASC
     `).all(clienteId);
 
-    const hoyStr = todayISO();
+    const hoyStr = obtenerFechaSantoDomingo();
 
-    return Promise.all(prestamos.map(async (p) => {
+    const prestamosCalculados = [];
+    for (const p of prestamos) {
       const cuotas = await db.prepare(`
         SELECT * FROM prestamos_cuotas WHERE prestamo_id = ? ORDER BY numero_cuota ASC
       `).all(p.id);
@@ -46,7 +48,10 @@ export const renovacionService = {
           const intPend = Math.max(0, c.interes - (c.interes_pagado || 0));
           const segPend = Math.max(0, c.seguro - (c.seguro_pagado || 0));
           const gasPend = Math.max(0, c.gasto_cierre - (c.gasto_cierre_pagado || 0));
-          const morPend = Math.max(0, c.mora_acumulada - (c.mora_pagada || 0));
+          const moraActual = c.estado !== 'Pagada' && c.fecha_pago < hoyStr
+            ? calcularMoraCuota(c, p.tipo_mora, p.valor_mora, hoyStr)
+            : c.mora_acumulada;
+          const morPend = Math.max(0, moraActual - (c.mora_pagada || 0));
 
           const cuotaPend = capPend + intPend + segPend + gasPend + morPend;
           totalPendienteGeneral += cuotaPend;
@@ -64,7 +69,7 @@ export const renovacionService = {
       const balanceGeneral = Number(totalPendienteGeneral.toFixed(2));
       balanceALaFecha = Number(Math.min(balanceGeneral, balanceALaFecha).toFixed(2));
 
-      return {
+      prestamosCalculados.push({
         ...p,
         bases_saldo: {
           capital_pendiente: capitalPendiente,
@@ -72,8 +77,9 @@ export const renovacionService = {
           balance_general: balanceGeneral,
           interes_futuro_condonable: Number(interesFuturo.toFixed(2))
         }
-      };
-    }));
+      });
+    }
+    return prestamosCalculados;
   },
 
   /**
@@ -199,7 +205,7 @@ export const renovacionService = {
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
 
-      const hoyStr = todayISO();
+      const hoyStr = obtenerFechaSantoDomingo();
 
       for (const item of detallesProcesamiento) {
         const pAnt = item.prestamo;

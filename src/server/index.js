@@ -22,9 +22,10 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://tiles.openfreemap.org'],
       fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'https://tiles.openfreemap.org'],
+      workerSrc: ["'self'", 'blob:'],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       frameAncestors: ["'none'"]
@@ -35,7 +36,7 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
-const allowedOrigins = [
+const localOrigins = [
   `http://localhost:${PORT}`,
   `http://127.0.0.1:${PORT}`,
   'http://localhost:5173',
@@ -45,11 +46,19 @@ const allowedOrigins = [
   'http://127.0.0.1:3000',
   'http://127.0.0.1:3001'
 ];
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([
+  ...(process.env.NODE_ENV === 'production' ? [] : localOrigins),
+  ...configuredOrigins
+]);
 
 app.use(cors({
   origin: (origin, callback) => {
     // Permitir solicitudes sin origen (como apps móviles, curl, o mismo origen)
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.has(origin)) {
       return callback(null, true);
     }
     const error = new Error('El origen de la solicitud no está autorizado.');
@@ -99,7 +108,7 @@ app.use((error, _req, res, next) => {
   if (status >= 500) console.error('[SGP] Solicitud no completada:', error.code || error.name || 'Error');
   const message = error.type === 'entity.too.large' ? 'El archivo o la solicitud supera el tamaño permitido.'
     : error.type === 'entity.parse.failed' ? 'El contenido JSON no es válido.'
-    : status >= 500 ? 'No se pudo completar la solicitud. Inténtelo de nuevo.' : error.message;
+      : status >= 500 ? 'No se pudo completar la solicitud. Inténtelo de nuevo.' : error.message;
   res.status(status).json({ success: false, error: message });
 });
 

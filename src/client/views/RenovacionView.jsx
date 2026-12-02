@@ -1,25 +1,18 @@
 import ValidatedField from '../components/ValidatedField';
 import { todayISO } from '../../shared/fieldValidation.js';
-import React, { useState, useEffect } from 'react';
-import { 
-  RefreshCcw, 
-  Search, 
-  CheckCircle2, 
-  AlertCircle, 
-  Layers, 
-  DollarSign, 
-  ArrowRight, 
-  Save, 
-  RotateCcw,
-  Check,
-  Percent
+import { useState, useEffect, useCallback } from 'react';
+import {
+  RefreshCcw,
+  Search,
+  Save
 } from 'lucide-react';
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
-import { ReciboModal } from '../components/ReciboModal';
+import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
+import { notifyQueryResult } from '../utils/feedback';
 
-export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
+export const RenovacionView = ({ onNotify, initialClientId }) => {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [clientesLista, setClientesLista] = useState([]);
@@ -56,6 +49,7 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
   const [proyeccion, setProyeccion] = useState(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isConfirmRenewalOpen, setIsConfirmRenewalOpen] = useState(false);
 
   // Cargar catálogos
   useEffect(() => {
@@ -65,24 +59,30 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
         tiposPlazo: res.data.tiposPlazo || [],
         tiposAmortizacion: res.data.tiposAmortizacion || []
       });
-    }).catch(() => {});
-  }, []);
+    }).catch((err) => {
+      if (onNotify) onNotify(err.message || 'No fue posible cargar los catálogos de renovación.', 'error');
+    });
+  }, [onNotify]);
 
   // Cargar préstamos activos del cliente
-  const loadClientePrestamos = async (clienteId) => {
+  const loadClientePrestamos = useCallback(async (clienteId) => {
     try {
       const res = await api.getPrestamosParaRenovar(clienteId);
-      setPrestamosActivos(res.data || []);
+      const prestamos = res.data || [];
+      setPrestamosActivos(prestamos);
       // Reset selección
       const map = {};
-      (res.data || []).forEach(p => {
+      prestamos.forEach(p => {
         map[p.id] = { selected: false, base_saldo: 'capital_pendiente' };
       });
       setSelectedLoansMap(map);
+      notifyQueryResult(onNotify, 'préstamos activos para renovar', prestamos.length);
+      return true;
     } catch (err) {
       if (onNotify) onNotify(err.message, 'error');
+      return false;
     }
-  };
+  }, [onNotify]);
 
   // Abrir Modal de Clientes
   const handleOpenClientModal = async () => {
@@ -90,27 +90,29 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
     setIsClientModalOpen(true);
     try {
       const res = await api.getClientes({ estado: 'Activo' });
-      setClientesLista(res.data || []);
-    } catch (err) {
+      const clientes = res.data || [];
+      setClientesLista(clientes);
+      notifyQueryResult(onNotify, 'clientes activos', clientes.length);
+    } catch {
       if (onNotify) onNotify('Error cargando clientes.', 'error');
     } finally {
       setIsClientLoading(false);
     }
   };
 
-  const handleSelectClient = (cli) => {
+  const handleSelectClient = useCallback(async (cli) => {
     setClienteSeleccionado(cli);
-    loadClientePrestamos(cli.id);
     setProyeccion(null);
-    if (onNotify) onNotify(`Cliente ${cli.nombres} ${cli.apellidos} seleccionado.`, 'info');
-  };
+    const loaded = await loadClientePrestamos(cli.id);
+    if (!loaded) setClienteSeleccionado(null);
+  }, [loadClientePrestamos]);
 
   useEffect(() => {
     if (!initialClientId) return;
     let active = true;
-    api.getClienteById(initialClientId).then(res => { if(active) handleSelectClient(res.data); }).catch(error => onNotify?.(error.message,'error'));
-    return () => {active = false;};
-  }, [initialClientId]);
+    api.getClienteById(initialClientId).then(res => { if (active) handleSelectClient(res.data); }).catch(error => onNotify?.(error.message, 'error'));
+    return () => { active = false; };
+  }, [initialClientId, handleSelectClient, onNotify]);
   // Toggle selección de préstamo a renovar (máximo 3)
   const handleToggleLoanSelection = (loanId) => {
     const current = selectedLoansMap[loanId] || { selected: false, base_saldo: 'capital_pendiente' };
@@ -205,8 +207,7 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
     }
   };
 
-  // Procesar Renovación en 1 Transacción Atómica
-  const handleProcesarRenovacion = async () => {
+  const handleSolicitarRenovacion = () => {
     if (listaSeleccionada.length === 0) {
       if (onNotify) onNotify('Seleccione al menos un préstamo para renovar.', 'error');
       return;
@@ -219,6 +220,13 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
       if (onNotify) onNotify('El monto del nuevo préstamo no puede ser menor a los saldos cancelados.', 'error');
       return;
     }
+
+    setIsConfirmRenewalOpen(true);
+  };
+
+  // Procesar Renovación en 1 Transacción Atómica
+  const handleProcesarRenovacion = async () => {
+    setIsConfirmRenewalOpen(false);
 
     setIsProcessing(true);
     try {
@@ -249,9 +257,9 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
   };
 
   const clientModalColumns = [
-    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold' },
-    { 
-      header: 'Cliente', 
+    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold whitespace-nowrap' },
+    {
+      header: 'Cliente',
       render: (c) => (
         <div>
           <span className="font-bold text-slate-900">{c.nombres} {c.apellidos}</span>
@@ -259,22 +267,22 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
         </div>
       )
     },
-    { 
-      header: 'Préstamos Activos', 
+    {
+      header: 'Préstamos Activos',
       render: (c) => (
         <span className="font-bold text-xs text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">
           {c.prestamos_activos || 0} activos
         </span>
       )
     },
-    { 
-      header: 'Deuda Actual', 
-      render: (c) => <span className="font-mono text-xs font-semibold text-rose-600">{formatMoneda(c.deuda_actual)}</span> 
+    {
+      header: 'Deuda Actual',
+      render: (c) => <span className="font-mono text-xs font-semibold text-rose-600">{formatMoneda(c.deuda_actual)}</span>
     }
   ];
 
-  const desembolsoFinalEstimado = proyeccion 
-    ? Number((proyeccion.desembolso - totalCancelacion).toFixed(2)) 
+  const desembolsoFinalEstimado = proyeccion
+    ? Number((proyeccion.desembolso - totalCancelacion).toFixed(2))
     : 0;
 
   return (
@@ -306,13 +314,12 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
 
           <button
             type="button"
-            onClick={handleProcesarRenovacion}
+            onClick={handleSolicitarRenovacion}
             disabled={isProcessing || !proyeccion || listaSeleccionada.length === 0}
-            className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${
-              proyeccion && listaSeleccionada.length > 0
+            className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${proyeccion && listaSeleccionada.length > 0
                 ? 'bg-emerald-800 hover:bg-emerald-900 text-white shadow-emerald-900/15'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-            }`}
+              }`}
           >
             <Save className="w-4 h-4" />
             <span>{isProcessing ? 'Procesando Transacción...' : 'Procesar Renovación'}</span>
@@ -388,11 +395,10 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
                 return (
                   <div
                     key={p.id}
-                    className={`p-4 rounded-xl border transition-all ${
-                      isSelected
+                    className={`p-4 rounded-xl border transition-all ${isSelected
                         ? 'border-emerald-700 bg-emerald-50/50 ring-1 ring-emerald-600/15'
                         : 'border-slate-200 hover:bg-slate-50/60'
-                    }`}
+                      }`}
                   >
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       {/* Checkbox & Loan Info */}
@@ -418,11 +424,10 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
                       {isSelected ? (
                         <div className="flex flex-wrap items-center gap-3 text-xs">
                           {/* Base 1: Solo Capital */}
-                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${
-                            baseActual === 'capital_pendiente'
+                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'capital_pendiente'
                               ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
                               : 'border-slate-200 bg-white/50 text-slate-600'
-                          }`}>
+                            }`}>
                             <input
                               type="radio"
                               name={`base_${p.id}`}
@@ -436,11 +441,10 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
                           </label>
 
                           {/* Base 2: Balance a la Fecha */}
-                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${
-                            baseActual === 'balance_fecha'
+                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'balance_fecha'
                               ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
                               : 'border-slate-200 bg-white/50 text-slate-600'
-                          }`}>
+                            }`}>
                             <input
                               type="radio"
                               name={`base_${p.id}`}
@@ -454,11 +458,10 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
                           </label>
 
                           {/* Base 3: Balance General */}
-                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${
-                            baseActual === 'balance_general'
+                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'balance_general'
                               ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
                               : 'border-slate-200 bg-white/50 text-slate-600'
-                          }`}>
+                            }`}>
                             <input
                               type="radio"
                               name={`base_${p.id}`}
@@ -670,6 +673,23 @@ export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
         onSelect={handleSelectClient}
         searchPlaceholder="Buscar por cédula o nombre del cliente..."
         isLoading={isClientLoading}
+      />
+
+      <ConfirmActionModal
+        isOpen={isConfirmRenewalOpen}
+        onClose={() => setIsConfirmRenewalOpen(false)}
+        onConfirm={handleProcesarRenovacion}
+        title="Confirmar renovación de préstamos"
+        description="Los préstamos seleccionados se cancelarán y se creará el nuevo contrato en una sola transacción."
+        details={[
+          { label: 'Cliente', value: clienteSeleccionado ? `${clienteSeleccionado.nombres} ${clienteSeleccionado.apellidos}` : '—' },
+          { label: 'Préstamos a renovar', value: listaSeleccionada.length },
+          { label: 'Saldo a cancelar', value: formatMoneda(totalCancelacion) },
+          { label: 'Nuevo préstamo', value: formatMoneda(newLoanData.monto) },
+          { label: 'Desembolso final', value: formatMoneda(desembolsoFinalEstimado) }
+        ]}
+        confirmLabel="Procesar renovación"
+        isProcessing={isProcessing}
       />
     </div>
   );

@@ -1,9 +1,9 @@
 import EditButton from './EditButton';
 import ValidatedForm from './ValidatedForm';
 import ValidatedField from './ValidatedField';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from './Modal';
-import { Users, Plus, ShieldCheck, Check, Edit2, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { api } from '../services/api';
 import { sanitizePersonName, sanitizeUsername } from '../utils/inputValidation';
 
@@ -22,7 +22,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
 
   const [formData, setFormData] = useState(initialForm);
 
-  const loadUsuarios = async () => {
+  const loadUsuarios = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await api.getUsuarios();
@@ -32,15 +32,21 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
     } finally {
       setIsLoading(false);
     }
+  }, [onNotify]);
+
+  const handleClose = () => {
+    setEditingId(null);
+    setFormData(initialForm);
+    onClose();
   };
 
   useEffect(() => {
     if (isOpen) {
+      // Carga asíncrona necesaria al abrir la gestión de usuarios.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       loadUsuarios();
-      setEditingId(null);
-      setFormData(initialForm);
     }
-  }, [isOpen]);
+  }, [isOpen, loadUsuarios]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -93,7 +99,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Gestión de Usuarios y Permisos (RBAC)" maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Gestión de Usuarios y Permisos (RBAC)" maxWidth="max-w-3xl">
       <div className="space-y-6">
         {/* Formulario */}
         <ValidatedForm onSubmit={handleSubmit} className="nc-user-form p-4 rounded-xl bg-[#f5f3ed] border border-[#dfe2dc] space-y-4">
@@ -157,11 +163,11 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 {editingId ? 'Nueva Contraseña (dejar en blanco para no cambiar)' : 'Contraseña *'}
               </label>
-              <ValidatedField rule="newPassword" minLength={6}
+              <ValidatedField rule="newPassword" minLength={10}
                 type="password"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder="Mínimo 6 caracteres"
+                placeholder="10 caracteres, mayúscula, minúscula y número"
                 className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
                 {...(!editingId && { required: true })}
               />
@@ -208,15 +214,16 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {usuarios.map(u => (
+                {isLoading ? (
+                  <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-500">Cargando usuarios…</td></tr>
+                ) : usuarios.map(u => (
                   <tr key={u.id} className="hover:bg-slate-50">
                     <td className="py-2 px-3 font-mono font-bold text-slate-900">{u.usuario}</td>
                     <td className="py-2 px-3 text-slate-700">{u.nombre}</td>
                     <td className="py-2 px-3">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        u.rol === 'Administrador' ? 'bg-emerald-50 text-emerald-800' :
-                        u.rol === 'Oficial' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${u.rol === 'Administrador' ? 'bg-emerald-50 text-emerald-800' :
+                          u.rol === 'Oficial' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
+                        }`}>
                         {u.rol}
                       </span>
                     </td>
@@ -224,16 +231,15 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                       <button
                         type="button"
                         onClick={() => handleToggleEstado(u)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
-                          u.estado === 'Activo' ? 'bg-emerald-50 text-emerald-700 hover:bg-rose-50 hover:text-rose-700' : 'bg-slate-100 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700'
-                        }`}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${u.estado === 'Activo' ? 'bg-emerald-50 text-emerald-700 hover:bg-rose-50 hover:text-rose-700' : 'bg-slate-100 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700'
+                          }`}
                         title="Clic para cambiar estado"
                       >
                         {u.estado}
                       </button>
                     </td>
                     <td className="py-2 px-3 text-right">
-                      <EditButton onClick={() => handleEdit(u)} label={'Editar usuario: '+u.nombre} />
+                      <EditButton onClick={() => handleEdit(u)} label={'Editar usuario: ' + u.nombre} />
                     </td>
                   </tr>
                 ))}

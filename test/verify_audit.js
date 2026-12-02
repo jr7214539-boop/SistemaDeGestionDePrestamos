@@ -23,8 +23,9 @@ const rollbackCase = async callback => {
 };
 const administrator = await db.prepare("SELECT id FROM usuarios WHERE rol='Administrador' AND estado='Activo' ORDER BY id LIMIT 1").get();
 await rollbackCase(async () => {
-  const user = await authService.create({nombre:'Prueba Clave',usuario:'clave_simple_prueba',password:'abcdef',rol:'Cajero'});
-  check(Boolean(user.id), 'Se acepta una contraseña de 6 letras sin requisitos de composición');
+  await assert.rejects(() => authService.create({nombre:'Prueba Clave',usuario:'clave_simple_prueba',password:'abcdef1234',rol:'Cajero'}), /10 caracteres.*mayúscula.*minúscula.*número/);
+  const user = await authService.create({nombre:'Prueba Clave',usuario:'clave_simple_prueba',password:'ClaveSegura123',rol:'Cajero'});
+  check(Boolean(user.id), 'Contraseñas con longitud y composición segura aceptadas');
 });
 await rollbackCase(async () => {
   const receipt = await db.prepare('SELECT id, fecha, monto_recibido FROM recibos_ingreso WHERE estado=\'Activo\' ORDER BY id LIMIT 1').get();
@@ -82,6 +83,19 @@ check(badDate.status === 400, 'Fechas de consulta inválidas');
 const badLimit = await request(app).get('/api/clientes?limit=-2');
 check(badLimit.status === 400, 'Paginación inválida');
 check(await authService.verifyToken('no-es-token') === null, 'Token mal formado rechazado');
+const cajeroSession = await authService.login('cajero', 'cajero123');
+const arqueoAjeno = await request(app).get('/api/caja/arqueo?usuario=admin')
+  .set('Authorization', `Bearer ${cajeroSession.token}`);
+check(arqueoAjeno.status === 200 && arqueoAjeno.body.data.usuarioFiltro === 'cajero', 'Un cajero solo consulta su propio arqueo aunque altere el filtro');
+const consultaCajero = await request(app).get('/api/prestamos?estado=Saldado&limit=500')
+  .set('Authorization', `Bearer ${cajeroSession.token}`);
+check(consultaCajero.status === 200 && consultaCajero.body.data.every(prestamo => prestamo.estado === 'Activo'), 'La consulta del cajero solo muestra préstamos activos');
+const prestamoCerrado = await db.prepare("SELECT id FROM prestamos WHERE estado <> 'Activo' ORDER BY id LIMIT 1").get();
+if (prestamoCerrado) {
+  const detalleCerrado = await request(app).get(`/api/prestamos/${prestamoCerrado.id}`)
+    .set('Authorization', `Bearer ${cajeroSession.token}`);
+  check(detalleCerrado.status === 404, 'Un cajero no obtiene el detalle de préstamos cerrados');
+}
 const pngHeader = Buffer.from('%PDF-1.7\n'+'x'.repeat(10000)).toString('base64');
 check(payloadError({ pdf_base64: pngHeader }) === '', 'Un PDF no se trata como un campo de texto de 5000 caracteres');
 

@@ -1,4 +1,3 @@
-import React from 'react';
 
 /** Marca vectorial sin fondo; conserva la parte blanca en ambos temas. */
 export default function NexoLogo({ size = 44, className = '', title = 'Nexo Crédito', wordmark = false }) {

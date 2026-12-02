@@ -37,16 +37,18 @@ const internalError = (res, error) => {
 // Middleware de extracción de token Bearer
 router.use(async (req, res, next) => {
   try {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    const user = await authService.verifyToken(token);
-    if (user) {
-      req.user = user;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      const user = await authService.verifyToken(token);
+      if (user) {
+        req.user = user;
+      }
     }
+    return next();
+  } catch (error) {
+    return internalError(res, error);
   }
-  next();
-  } catch (error) { next(error); }
 });
 
 for (const key of ['id', 'clienteId']) router.param(key, (req, res, next, value) => {
@@ -64,9 +66,9 @@ router.use((req, res, next) => {
 // Middleware: Requerir autenticación
 export const requireAuth = (req, res, next) => {
   if (!req.user) {
-    return res.status(401).json({ 
-      success: false, 
-      error: 'Acceso no autorizado. Debe iniciar sesión con un token válido.' 
+    return res.status(401).json({
+      success: false,
+      error: 'Acceso no autorizado. Debe iniciar sesión con un token válido.'
     });
   }
   next();
@@ -75,15 +77,15 @@ export const requireAuth = (req, res, next) => {
 // Middleware: Requerir rol específico
 export const requireRole = (...roles) => (req, res, next) => {
   if (!req.user) {
-    return res.status(401).json({ 
-      success: false, 
-      error: 'Acceso no autorizado. Debe iniciar sesión.' 
+    return res.status(401).json({
+      success: false,
+      error: 'Acceso no autorizado. Debe iniciar sesión.'
     });
   }
   if (roles.length > 0 && !roles.includes(req.user.rol)) {
-    return res.status(403).json({ 
-      success: false, 
-      error: `Permiso denegado. Se requiere uno de los siguientes roles: ${roles.join(', ')}.` 
+    return res.status(403).json({
+      success: false,
+      error: `Permiso denegado. Se requiere uno de los siguientes roles: ${roles.join(', ')}.`
     });
   }
   next();
@@ -106,7 +108,10 @@ router.post('/auth/login', loginLimiter, async (req, res) => {
     const result = await authService.login(usuario, password);
     res.json({ success: true, data: result, message: `Bienvenido(a), ${result.user.nombre}.` });
   } catch (error) {
-    res.status(401).json({ success: false, error: error.message });
+    if (['Debe ingresar usuario y contraseña.', 'Credenciales incorrectas o usuario inactivo.'].includes(error.message)) {
+      return res.status(401).json({ success: false, error: error.message });
+    }
+    return internalError(res, error);
   }
 });
 
@@ -149,11 +154,15 @@ router.put('/auth/perfil', requireAuth, async (req, res) => {
 });
 
 router.post('/auth/logout', requireAuth, async (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    await authService.logout(authHeader.substring(7));
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      await authService.logout(authHeader.substring(7));
+    }
+    return res.json({ success: true, message: 'Sesión cerrada exitosamente.' });
+  } catch (error) {
+    return internalError(res, error);
   }
-  res.json({ success: true, message: 'Sesión cerrada exitosamente.' });
 });
 
 router.get('/usuarios', requireRole('Administrador'), async (req, res) => {
@@ -197,11 +206,37 @@ router.put('/usuarios/:id/estado', requireRole('Administrador'), async (req, res
 // -------------------------------------------------------------
 router.get('/caja/arqueo', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
-    const { fecha, usuario } = req.query;
-    const data = await cajaService.getArqueo({ fecha, usuario });
+    const { fecha } = req.query;
+    const esAdministrador = req.user.rol === 'Administrador';
+    const usuarioSolicitado = typeof req.query.usuario === 'string' ? req.query.usuario : '';
+    const usuario = esAdministrador ? usuarioSolicitado : req.user.usuario;
+    const data = await cajaService.getArqueo({
+      fecha,
+      usuario,
+      usuarioActivo: esAdministrador ? (usuario || req.user.usuario) : req.user.usuario
+    });
     res.json({ success: true, data });
   } catch (error) {
     return internalError(res, error);
+  }
+});
+
+router.get('/caja/cierres/:fecha', requireRole('Administrador', 'Cajero'), async (req, res) => {
+  try {
+    const cierre = await cajaService.getCierre({ fecha: req.params.fecha, usuario: req.user.usuario });
+    res.json({ success: true, data: cierre });
+  } catch (error) {
+    return internalError(res, error);
+  }
+});
+
+router.post('/caja/cierres', requireRole('Administrador', 'Cajero'), async (req, res) => {
+  try {
+    const cierre = await cajaService.cerrarCaja(req.body, getUsuarioActivo(req));
+    res.status(201).json({ success: true, data: cierre, message: 'Cierre de caja guardado correctamente.' });
+  } catch (error) {
+    const status = /ya fue cerrada/i.test(error.message) ? 409 : 400;
+    res.status(status).json({ success: false, error: error.message });
   }
 });
 
@@ -214,7 +249,7 @@ router.get('/dashboard', requireAuth, async (req, res) => {
     const prestamosActivos = await db.prepare("SELECT count(*) as count, COALESCE(SUM(capital_pendiente), 0) as cartera FROM prestamos WHERE estado = 'Activo'").get();
     const totalPrestado = (await db.prepare("SELECT COALESCE(SUM(monto), 0) as total FROM prestamos").get()).total;
     const totalCobrado = (await db.prepare("SELECT COALESCE(SUM(monto_recibido), 0) as total FROM recibos_ingreso WHERE estado = 'Activo'").get()).total;
-    
+
     // Cuotas vencidas
     const ahora = new Date();
     const hoyStr = new Intl.DateTimeFormat('en-CA', {
@@ -531,7 +566,8 @@ router.patch('/tipos-prestamo/:id/estado', requireRole('Administrador', 'Oficial
 router.get('/prestamos', requireAuth, async (req, res) => {
   try {
     const { search, estado, cliente_id, limit } = req.query;
-    const list = await prestamoService.getAll({ search, estado, cliente_id, limit: limit ? Number(limit) : 100 });
+    const estadoVisible = req.user.rol === 'Cajero' ? 'Activo' : estado;
+    const list = await prestamoService.getAll({ search, estado: estadoVisible, cliente_id, limit: limit ? Number(limit) : 100 });
     res.json({ success: true, data: list });
   } catch (error) {
     return internalError(res, error);
@@ -541,7 +577,7 @@ router.get('/prestamos', requireAuth, async (req, res) => {
 router.get('/prestamos/:id', requireAuth, async (req, res) => {
   try {
     const prestamo = await prestamoService.getById(req.params.id);
-    if (!prestamo) {
+    if (!prestamo || (req.user.rol === 'Cajero' && prestamo.estado !== 'Activo')) {
       return res.status(404).json({ success: false, error: 'Préstamo no encontrado.' });
     }
     res.json({ success: true, data: prestamo });
@@ -596,8 +632,10 @@ router.get('/recibos/:id', requireRole('Administrador', 'Cajero'), async (req, r
 router.post('/recibos', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
     const idempotencyKey = req.get('Idempotency-Key') || req.body?.idempotency_key || null;
+    const datosPago = { ...(req.body || {}) };
+    delete datosPago.fecha;
     const recibo = await reciboService.aplicarPago(
-      { ...req.body, idempotency_key: idempotencyKey },
+      { ...datosPago, idempotency_key: idempotencyKey },
       getUsuarioActivo(req)
     );
     res.json({ success: true, data: recibo, message: 'Pago aplicado exitosamente.' });
@@ -640,8 +678,8 @@ router.post('/recibos/:id/email', requireRole('Administrador', 'Cajero'), async 
       formato
     });
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       message: `Recibo #${recibo.numero} enviado exitosamente a ${destino}.`,
       data: {
         recibo_numero: recibo.numero,
@@ -681,10 +719,10 @@ router.get('/renovaciones/cliente/:clienteId/prestamos', requireRole('Administra
 router.post('/renovaciones', requireRole('Administrador', 'Oficial'), async (req, res) => {
   try {
     const resultado = await renovacionService.procesarRenovacion(req.body, getUsuarioActivo(req));
-    res.json({ 
-      success: true, 
-      data: resultado, 
-      message: 'Renovación de préstamo procesada exitosamente en una sola transacción.' 
+    res.json({
+      success: true,
+      data: resultado,
+      message: 'Renovación de préstamo procesada exitosamente en una sola transacción.'
     });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -15,6 +16,11 @@ const __dirname = path.dirname(__filename);
 const SCHEMA_PATH = path.resolve(__dirname, '../../../database/schema_postgresql.sql');
 const SEED_PATH = path.resolve(__dirname, '../../../database/seed.sql');
 const MIGRATIONS_PATH = path.resolve(__dirname, '../../../database/migrations');
+const DEMO_PASSWORDS = new Map([
+  ['admin', 'admin123'],
+  ['oficial', 'oficial123'],
+  ['cajero', 'cajero123']
+]);
 
 // Evita que BIGINT y NUMERIC lleguen como cadenas a los cálculos financieros.
 types.setTypeParser(20, (value) => Number(value));
@@ -132,6 +138,7 @@ export const db = {
 const TABLES = [
   'sesiones_auth',
   'geocodificacion_cache',
+  'cierres_caja_denominaciones', 'cierres_caja',
   'renovaciones_detalle', 'renovaciones',
   'recibos_ingreso_detalle', 'recibos_ingreso',
   'prestamos_cuotas', 'prestamos',
@@ -193,7 +200,7 @@ async function runMigrations() {
 }
 
 async function resetSequences() {
-  for (const table of TABLES.filter((name) => name !== 'sesiones_auth')) {
+  for (const table of TABLES.filter((name) => !['sesiones_auth', 'cierres_caja_denominaciones', 'cierres_caja'].includes(name))) {
     const sequence = await db.prepare('SELECT pg_get_serial_sequence(?, ?) AS name').get(table, 'id');
     if (sequence?.name) {
       await db.exec(`
@@ -207,27 +214,109 @@ async function resetSequences() {
   }
 }
 
+const passwordMatches = (password, salt, hash) => {
+  const expected = Buffer.from(String(hash || ''), 'hex');
+  const actual = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512');
+  return expected.length === actual.length && crypto.timingSafeEqual(actual, expected);
+};
+
+async function secureDemoAccountsInProduction() {
+  const accounts = await db.prepare(`
+    SELECT id, usuario, salt, password_hash
+    FROM usuarios
+    WHERE LOWER(usuario) IN ('admin', 'oficial', 'cajero')
+  `).all();
+  const defaultAccounts = accounts.filter((account) => {
+    const defaultPassword = DEMO_PASSWORDS.get(account.usuario.toLowerCase());
+    return defaultPassword && passwordMatches(defaultPassword, account.salt, account.password_hash);
+  });
+  if (defaultAccounts.length === 0) return;
+
+  const defaultAdmin = defaultAccounts.some((account) => account.usuario.toLowerCase() === 'admin');
+  let newAdminHash = null;
+  let newAdminSalt = null;
+  if (defaultAdmin) {
+    const password = process.env.SGP_BOOTSTRAP_ADMIN_PASSWORD;
+    if (typeof password !== 'string' || password.length < 10 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+      throw new Error('La cuenta admin aún usa la clave de demostración. Defina SGP_BOOTSTRAP_ADMIN_PASSWORD para rotarla antes de iniciar en producción.');
+    }
+    newAdminSalt = crypto.randomBytes(16).toString('hex');
+    newAdminHash = crypto.pbkdf2Sync(password, newAdminSalt, 100000, 64, 'sha512').toString('hex');
+  }
+
+  await runInTransaction(async () => {
+    for (const account of defaultAccounts) {
+      const username = account.usuario.toLowerCase();
+      if (username === 'admin') {
+        await db.prepare('UPDATE usuarios SET password_hash = ?, salt = ? WHERE id = ?')
+          .run(newAdminHash, newAdminSalt, account.id);
+      } else {
+        await db.prepare("UPDATE usuarios SET estado = 'Inactivo' WHERE id = ?").run(account.id);
+      }
+      await db.prepare('DELETE FROM sesiones_auth WHERE usuario_id = ?').run(account.id);
+    }
+  });
+}
+
 /** Inicializa el esquema PostgreSQL y, cuando se solicita, reinicia sus datos. */
 export async function initDatabase(forceSeed = false) {
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (forceSeed && isProduction) {
+    throw new Error('El reinicio de la base de datos está deshabilitado en producción.');
+  }
+
   if (forceSeed) {
     console.log('[DB] Limpiando tablas PostgreSQL para reinicio...');
     await db.exec(`DROP TABLE IF EXISTS ${TABLES.join(', ')} CASCADE;`);
+    await db.exec('DROP TABLE IF EXISTS schema_migrations CASCADE;');
   }
 
   const tableCheck = await db.prepare("SELECT to_regclass('public.clientes') AS name").get();
   if (!tableCheck?.name || forceSeed) {
-    console.log('[DB] Inicializando esquema PostgreSQL...');
-    await db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+    const bootstrapPassword = process.env.SGP_BOOTSTRAP_ADMIN_PASSWORD;
+    if (isProduction && (
+      typeof bootstrapPassword !== 'string'
+      || bootstrapPassword.length < 10
+      || !/[a-z]/.test(bootstrapPassword)
+      || !/[A-Z]/.test(bootstrapPassword)
+      || !/\d/.test(bootstrapPassword)
+    )) {
+      throw new Error('Para inicializar una base vacía en producción, configure SGP_BOOTSTRAP_ADMIN_PASSWORD con al menos 10 caracteres, mayúscula, minúscula y número.');
+    }
 
-    console.log('[DB] Cargando datos semilla iniciales...');
-    await db.exec(fs.readFileSync(SEED_PATH, 'utf8'));
-    await resetSequences();
-    console.log('[DB] Base PostgreSQL configurada correctamente.');
+    await runInTransaction(async () => {
+      console.log('[DB] Inicializando esquema PostgreSQL...');
+      await db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+
+      if (isProduction) {
+        console.log('[DB] Cargando catálogos base y creando el administrador inicial...');
+        const catalogsPath = path.resolve(__dirname, '../../../database/seed_catalogos.sql');
+        await db.exec(fs.readFileSync(catalogsPath, 'utf8'));
+        const salt = crypto.randomBytes(16).toString('hex');
+        const passwordHash = crypto.pbkdf2Sync(bootstrapPassword, salt, 100000, 64, 'sha512').toString('hex');
+        await db.prepare(`
+          INSERT INTO usuarios (nombre, usuario, correo, password_hash, salt, rol, estado)
+          VALUES (?, ?, ?, ?, ?, 'Administrador', 'Activo')
+        `).run(
+          process.env.SGP_BOOTSTRAP_ADMIN_NAME?.trim() || 'Administrador',
+          process.env.SGP_BOOTSTRAP_ADMIN_USER?.trim().toLowerCase() || 'admin',
+          process.env.SGP_BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase() || null,
+          passwordHash,
+          salt
+        );
+      } else {
+        console.log('[DB] Cargando datos semilla de desarrollo...');
+        await db.exec(fs.readFileSync(SEED_PATH, 'utf8'));
+      }
+      await resetSequences();
+    });
+    console.log(`[DB] Base PostgreSQL configurada correctamente${isProduction ? ' sin datos de demostración' : ''}.`);
   }
 
   // Migraciones acumulativas y no destructivas para instalaciones existentes.
   await db.exec(SCHEMA_MIGRATIONS);
   await runMigrations();
+  if (isProduction) await secureDemoAccountsInProduction();
 }
 
 /** Ejecuta operaciones atómicas y conserva la conexión en transacciones anidadas. */

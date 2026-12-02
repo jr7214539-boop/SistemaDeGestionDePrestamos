@@ -1,23 +1,18 @@
 import { useProfileDialog } from '../utils/useProfileDialog';
 import ValidatedForm from './ValidatedForm';
 import ValidatedField from './ValidatedField';
-import React, { useState, useRef } from 'react';
-import { 
-  KeyRound, 
-  Camera, 
-  User, 
-  Mail, 
-  ShieldCheck, 
-  X, 
-  Check, 
-  Upload, 
-  Trash2, 
-  Eye, 
-  EyeOff, 
-  AlertCircle, 
-  Sparkles,
-  Calendar,
-  Clock
+import { useState, useRef } from 'react';
+import {
+  KeyRound,
+  Camera,
+  User,
+  Mail,
+  X,
+  Upload,
+  Trash2,
+  Eye,
+  EyeOff,
+  AlertCircle,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { sanitizePersonName } from '../utils/inputValidation';
@@ -331,11 +326,10 @@ export function CambiarFotoModal({ isOpen, onClose, currentUser, onUpdateUser, o
                   key={idx}
                   type="button"
                   onClick={() => setFotoPreview(preset)}
-                  className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all cursor-pointer ${
-                    fotoPreview === preset 
+                  className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all cursor-pointer ${fotoPreview === preset
                       ? 'border-emerald-700 ring-2 ring-emerald-700/20 scale-105'
                       : 'border-slate-200 hover:border-emerald-600/40 opacity-80 hover:opacity-100'
-                  }`}
+                    }`}
                 >
                   <img src={preset} alt={`Avatar ${idx + 1}`} className="w-full h-full object-cover" />
                 </button>

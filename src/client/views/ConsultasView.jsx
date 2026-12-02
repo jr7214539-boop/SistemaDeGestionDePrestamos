@@ -9,17 +9,20 @@ export default function ConsultasView({ currentUser, onNotify, onNavigate, onOpe
   const [rows,setRows] = useState([]);
   const [loading,setLoading] = useState(true);
   const [detail,setDetail] = useState(null);
-  const request = useRef(0);
-  const load = useCallback(async()=>{
+  const [query,setQuery] = useState('');
+  const listRequest = useRef(0);
+  const detailRequest = useRef(0);
+  const load = useCallback(async(search=query)=>{
+    const id=++listRequest.current;
     setLoading(true);
-    try { const res=await api.getPrestamos({limit:500});setRows(res.data || []); }
+    try { const res=await api.getPrestamos({limit:500,search});if(id===listRequest.current)setRows(res.data || []); }
     catch(error){onNotify?.(error.message,'error');}
-    finally{setLoading(false);}
-  },[onNotify]);
-  useEffect(()=>{load();},[load,refreshKey]);
+    finally{if(id===listRequest.current)setLoading(false);}
+  },[onNotify,query]);
+  useEffect(()=>{const timer=setTimeout(()=>load(query),250);return()=>clearTimeout(timer);},[load,query,refreshKey]);
   const open = async row => {
-    const id=++request.current;
-    try {const res=await api.getPrestamoById(row.id);if(id===request.current)setDetail(res.data);}
+    const id=++detailRequest.current;
+    try {const res=await api.getPrestamoById(row.id);if(id===detailRequest.current)setDetail(res.data);}
     catch(error){onNotify?.(error.message,'error');}
   };
   const role=currentUser?.rol || 'Oficial';
@@ -30,12 +33,12 @@ export default function ConsultasView({ currentUser, onNotify, onNavigate, onOpe
     {row.estado==='Activo' && ['Administrador','Oficial'].includes(role) && <button className="nc-record-button" onClick={()=>onNavigate('renovacion',row.cliente_id)}>Renovar</button>}
   </div>;
   return <div className="space-y-4"><div className="nc-module-header bg-white p-5 rounded-2xl border border-slate-200"><h2 className="text-xl font-bold">{title}</h2><p className="text-sm mt-1">Busque por número, cliente o documento y abra la operación que necesita.</p></div>
-    <RecordTable rows={rows} loading={loading} onRefresh={load} onOpen={open} placeholder="Buscar préstamo, cliente o documento" columns={[
+    <RecordTable rows={rows} loading={loading} onRefresh={()=>load(query)} onOpen={open} onSearchChange={setQuery} placeholder="Buscar préstamo, cliente o documento" columns={[
       {header:'Préstamo',accessor:'numero'}, {header:'Cliente',accessor:'cliente_nombre_completo'},
       {header:'Documento',accessor:'cliente_documento'}, {header:'Monto',render:r=>money(r.monto)},
       {header:'Capital pendiente',render:r=>money(r.capital_pendiente)}, {header:'Estado',accessor:'estado'}, {header:'Acciones',render:actions}
     ]}/>
-    <Modal isOpen={Boolean(detail)} onClose={()=>{request.current++;setDetail(null);}} title={detail ? 'Préstamo '+detail.numero : 'Préstamo'} maxWidth="max-w-5xl">
+    <Modal isOpen={Boolean(detail)} onClose={()=>{detailRequest.current++;setDetail(null);}} title={detail ? 'Préstamo '+detail.numero : 'Préstamo'} maxWidth="max-w-5xl">
       {detail && <div className="space-y-5"><p className="font-bold">{detail.cliente_nombre_completo || `${detail.cliente_nombres} ${detail.cliente_apellidos}`}</p>
         <div className="flex flex-wrap gap-5"><span>Monto: {money(detail.monto)}</span><span>Capital pendiente: {money(detail.capital_pendiente)}</span><span>Tasa mensual: {detail.tasa}%</span><span>Estado: {detail.estado}</span></div>
         {actions(detail)}{onOpenContrato && ['Administrador','Oficial'].includes(role) && <button className="nc-record-button" onClick={()=>{setDetail(null);onOpenContrato(detail);}}>Ver contrato</button>}

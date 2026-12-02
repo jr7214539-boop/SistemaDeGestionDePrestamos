@@ -1,7 +1,7 @@
 import EditButton from './EditButton';
 import ValidatedForm from './ValidatedForm';
 import ValidatedField from './ValidatedField';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from './Modal';
 import { Plus, Edit2, CheckCircle2, XCircle, Save } from 'lucide-react';
 import { api } from '../services/api';
@@ -17,7 +17,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
     estado: 'Activo'
   });
 
-  const loadTipos = async () => {
+  const loadTipos = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await api.getTiposPrestamo(true);
@@ -27,19 +27,25 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [onNotify]);
 
   const resetForm = () => {
     setEditingId(null);
     setFormData({ nombre: '', descripcion: '', estado: 'Activo' });
   };
 
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
+
   useEffect(() => {
     if (isOpen) {
+      // Carga asíncrona necesaria al abrir el mantenimiento.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       loadTipos();
-      resetForm();
     }
-  }, [isOpen]);
+  }, [isOpen, loadTipos]);
 
   const handleEdit = (item) => {
     setEditingId(item.id);
@@ -82,7 +88,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Mantenimiento de Tipos de Préstamo" maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Mantenimiento de Tipos de Préstamo" maxWidth="max-w-3xl">
       <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
         {/* Formulario Crear/Editar */}
         <div className="nc-loan-type-form md:col-span-2 bg-[#f5f3ed] p-4 rounded-xl border border-[#dfe2dc]">
@@ -184,18 +190,17 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
                         <button
                           type="button"
                           onClick={() => handleToggleEstado(t)}
-                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${
-                            t.estado === 'Activo'
+                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${t.estado === 'Activo'
                               ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                               : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                          }`}
+                            }`}
                         >
                           {t.estado === 'Activo' ? <CheckCircle2 className="w-2.5 h-2.5" /> : <XCircle className="w-2.5 h-2.5" />}
                           <span>{t.estado}</span>
                         </button>
                       </td>
                       <td className="p-2.5 text-right">
-                        <EditButton onClick={() => handleEdit(t)} label={'Editar tipo de préstamo: '+t.nombre} />
+                        <EditButton onClick={() => handleEdit(t)} label={'Editar tipo de préstamo: ' + t.nombre} />
                       </td>
                     </tr>
                   ))

@@ -1,5 +1,5 @@
 import ValidatedField from './ValidatedField';
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Modal } from './Modal';
 import { Search, Check, RefreshCw } from 'lucide-react';
 
@@ -18,12 +18,11 @@ export function ModalDeConsulta({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      setSearchTerm('');
-      setSelectedItem(null);
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    setSearchTerm('');
+    setSelectedItem(null);
+    onClose();
+  };
 
   const handleSearch = (e) => {
     const val = e.target.value;
@@ -33,15 +32,15 @@ export function ModalDeConsulta({
     }
   };
 
-  const filteredData = onSearchChange 
-    ? data 
+  const filteredData = onSearchChange
+    ? data
     : data.filter((item) => {
-        if (!searchTerm.trim()) return true;
-        const term = searchTerm.toLowerCase();
-        return Object.values(item).some(
-          val => val !== null && val !== undefined && String(val).toLowerCase().includes(term)
-        );
-      });
+      if (!searchTerm.trim()) return true;
+      const term = searchTerm.toLowerCase();
+      return Object.values(item).some(
+        val => val !== null && val !== undefined && String(val).toLowerCase().includes(term)
+      );
+    });
 
   const handleRowClick = (item) => {
     setSelectedItem(item);
@@ -50,18 +49,18 @@ export function ModalDeConsulta({
   const handleRowDoubleClick = (item) => {
     setSelectedItem(item);
     onSelect(item);
-    onClose();
+    handleClose();
   };
 
   const handleConfirmSelect = () => {
     if (selectedItem) {
       onSelect(selectedItem);
-      onClose();
+      handleClose();
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="max-w-4xl">
+    <Modal isOpen={isOpen} onClose={handleClose} title={title} maxWidth="max-w-4xl">
       <div className="nc-consulta-layout flex flex-col space-y-4">
         {/* Search Bar */}
         <div className="relative">
@@ -108,11 +107,10 @@ export function ModalDeConsulta({
                       key={item[idField] || index}
                       onClick={() => handleRowClick(item)}
                       onDoubleClick={() => handleRowDoubleClick(item)}
-                      className={`nc-consulta-row cursor-pointer transition-colors duration-150 select-none ${
-                        isSelected
+                      className={`nc-consulta-row cursor-pointer transition-colors duration-150 select-none ${isSelected
                           ? 'is-selected bg-emerald-50/80 text-emerald-950 font-medium ring-1 ring-inset ring-emerald-500'
                           : 'hover:bg-slate-50/80 text-slate-700'
-                      }`}
+                        }`}
                     >
                       <td className="py-2.5 px-3 text-center text-xs text-slate-400">
                         {isSelected ? (
@@ -149,11 +147,10 @@ export function ModalDeConsulta({
             type="button"
             disabled={!selectedItem}
             onClick={handleConfirmSelect}
-            className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center space-x-1.5 ${
-              selectedItem
+            className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm flex items-center space-x-1.5 ${selectedItem
                 ? 'bg-emerald-800 hover:bg-emerald-900 hover:-translate-y-0.5 active:translate-y-0 text-white shadow-lg shadow-emerald-900/15 cursor-pointer'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-            }`}
+              }`}
           >
             <Check className="w-4 h-4" />
             <span>Seleccionar / Cargar</span>

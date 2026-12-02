@@ -1,11 +1,7 @@
 import { useNotice } from './utils/noticeContext';
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   RefreshCcw,
-  CheckCircle2,
-  AlertCircle,
-  Info,
-  X,
   LogOut,
   ChevronDown,
   KeyRound,
@@ -27,10 +23,10 @@ import { CajaView } from './views/CajaView';
 import { LoginView } from './views/LoginView';
 import { UsuariosModal } from './components/UsuariosModal';
 import { ContratoModal } from './components/ContratoModal';
-import { 
-  CambiarPasswordModal, 
-  CambiarFotoModal, 
-  PerfilDetallesModal 
+import {
+  CambiarPasswordModal,
+  CambiarFotoModal,
+  PerfilDetallesModal
 } from './components/PerfilModals';
 import { api } from './services/api';
 
@@ -47,7 +43,7 @@ export function App() {
   const [appTheme, setAppTheme] = useState(() => localStorage.getItem('sgp_theme') || 'light');
 
   const [navigationTarget, setNavigationTarget] = useState(null);
-  const navigateTo = (view, id = null) => {setNavigationTarget(id ? {view,id} : null);setCurrentView(view);};
+  const navigateTo = (view, id = null) => { setNavigationTarget(id ? { view, id } : null); setCurrentView(view); };
   const [currentView, setCurrentView] = useState('dashboard');
   const [isUsuariosModalOpen, setIsUsuariosModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -70,11 +66,6 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('sgp_theme') || 'light';
-    setAppTheme(savedTheme);
-  }, [currentUser]);
-
-  useEffect(() => {
     document.documentElement.style.colorScheme = appTheme;
     document.documentElement.classList.toggle('sgp-theme-dark', appTheme === 'dark');
     document.documentElement.classList.toggle('sgp-theme-light', appTheme !== 'dark');
@@ -93,8 +84,6 @@ export function App() {
     const token = localStorage.getItem('sgp_auth_token');
     if (!token) {
       localStorage.removeItem('sgp_auth_user');
-      setCurrentUser(null);
-      setIsAuthChecking(false);
       return;
     }
 
@@ -113,7 +102,7 @@ export function App() {
   }, []);
 
   const handleLogout = () => {
-    api.logout().catch(() => {});
+    api.logout().catch(() => { });
     localStorage.removeItem('sgp_auth_token');
     localStorage.removeItem('sgp_auth_user');
     setCurrentUser(null);
@@ -130,7 +119,6 @@ export function App() {
       return merged;
     });
   };
-
 
   if (isAuthChecking) {
     return (
@@ -153,7 +141,7 @@ export function App() {
     { id: 'recibos', label: 'Cobranza', icon: 'collections', roles: ['Administrador', 'Cajero'] },
     { id: 'renovacion', label: 'Renovaciones', icon: 'renewal', roles: ['Administrador', 'Oficial'] },
     { id: 'caja', label: 'Caja', icon: 'cash', roles: ['Administrador', 'Cajero'] },
-    { id: 'consultas', label: 'Consultas', icon: 'audit', roles: ['Administrador','Oficial','Cajero'] },
+    { id: 'consultas', label: 'Consultas', icon: 'audit', roles: ['Administrador', 'Oficial', 'Cajero'] },
   ];
 
   const navItems = allNavItems.filter(item => item.roles.includes(currentUser.rol));
@@ -166,28 +154,28 @@ export function App() {
   const renderView = () => {
     if (currentView === 'dashboard') {
       return (
-        <DashboardView 
+        <DashboardView
           onNavigate={navigateTo}
-          onNotify={addToast} 
+          onNotify={addToast}
           onOpenContrato={(p) => setContratoModalData(p)}
           currentUser={currentUser}
         />
       );
     }
-    if (currentView === 'consultas') return <ConsultasView currentUser={currentUser} onNotify={addToast} onNavigate={navigateTo}onOpenContrato={setContratoModalData} />;
+    if (currentView === 'consultas') return <ConsultasView currentUser={currentUser} onNotify={addToast} onNavigate={navigateTo} onOpenContrato={setContratoModalData} />;
     if (currentView === 'clientes') return <ClientesView onNotify={addToast} initialClientId={navigationTarget?.view === 'clientes' ? navigationTarget.id : null} />;
     if (currentView === 'apertura') {
       return (
         <AperturaPrestamosView currentUser={currentUser}
-          onNotify={addToast} 
+          onNotify={addToast}
           onNavigate={navigateTo}
           onOpenContrato={(p) => setContratoModalData(p)}
         />
       );
     }
     if (currentView === 'recibos') return <ReciboIngresosView onNotify={addToast} initialLoanId={navigationTarget?.view === 'recibos' ? navigationTarget.id : null} />;
-    if (currentView === 'renovacion') return <RenovacionView onNotify={addToast} onNavigate={navigateTo}initialClientId={navigationTarget?.view === 'renovacion' ? navigationTarget.id : null} />;
-    if (currentView === 'caja') return <CajaView onNotify={addToast} />;
+    if (currentView === 'renovacion') return <RenovacionView onNotify={addToast} initialClientId={navigationTarget?.view === 'renovacion' ? navigationTarget.id : null} />;
+    if (currentView === 'caja') return <CajaView onNotify={addToast} currentUser={currentUser} />;
     return null;
   };
 
@@ -201,16 +189,16 @@ export function App() {
         <div className="w-full mx-auto">
           <div className="floating-navbar h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
             {/* Brand: Nexo Crédito */}
-            <button 
-              type="button" 
-              onClick={() => setCurrentView('dashboard')} 
+            <button
+              type="button"
+              onClick={() => setCurrentView('dashboard')}
               className="flex items-center space-x-3 shrink-0 text-left cursor-pointer group"
             >
               <NexoLogo wordmark size={44} className="shrink-0 group-hover:scale-[1.03] transition-transform" />
             </button>
 
             {/* Enlaces de Navegación con Píldoras Circulares y Activo Luminoso */}
-            <nav className="hidden md:flex items-center space-x-1">
+            <nav className="hidden lg:flex items-center space-x-1" aria-label="Navegación principal">
               {navItems.map((item) => {
                 const isActive = currentView === item.id;
                 return (
@@ -218,11 +206,10 @@ export function App() {
                     key={item.id}
                     type="button"
                     onClick={() => navigateTo(item.id)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer ${
-                      isActive
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer ${isActive
                         ? 'nc-nav-active text-white'
                         : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100/70'
-                    }`}
+                      }`}
                   >
                     <SgpIcon name={item.icon} className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                     <span>{item.label}</span>
@@ -268,13 +255,13 @@ export function App() {
                   {/* Avatar con foto o iniciales */}
                   <div className="relative">
                     {normalizeProfilePhoto(currentUser.foto) ? (
-                      <img 
-                        src={normalizeProfilePhoto(currentUser.foto)} 
-                        alt={currentUser.nombre} 
+                      <img
+                        src={normalizeProfilePhoto(currentUser.foto)}
+                        alt={currentUser.nombre}
                         className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-300/40 group-hover:ring-emerald-300 transition-all shadow-xs"
                       />
                     ) : (
-                      <div 
+                      <div
                         className="w-8 h-8 rounded-full bg-emerald-800 text-white font-extrabold text-xs flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform"
                       >
                         {initials}
@@ -303,9 +290,9 @@ export function App() {
                     <div className="px-4 py-3 border-b border-slate-100 bg-[#f5f3ed]">
                       <div className="flex items-center space-x-3">
                         {normalizeProfilePhoto(currentUser.foto) ? (
-                          <img 
-                            src={normalizeProfilePhoto(currentUser.foto)} 
-                            alt={currentUser.nombre} 
+                          <img
+                            src={normalizeProfilePhoto(currentUser.foto)}
+                            alt={currentUser.nombre}
                             className="w-11 h-11 rounded-full object-cover ring-2 ring-emerald-700/30 shadow-sm"
                           />
                         ) : (
@@ -407,27 +394,36 @@ export function App() {
           </div>
 
           {/* Barra de Navegación Móvil (< md) */}
-          <div className="md:hidden flex overflow-x-auto mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none shadow-md">
+          <nav className="nc-mobile-nav lg:hidden flex overflow-x-auto overflow-y-hidden mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none shadow-md overscroll-x-contain" aria-label="Navegación principal móvil">
             {navItems.map((item) => {
-
               const isActive = currentView === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
-                    isActive 
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${isActive
                       ? 'nc-nav-active text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   <SgpIcon name={item.icon} className="w-3.5 h-3.5" />
                   <span>{item.label}</span>
                 </button>
               );
             })}
-          </div>
+            {currentUser.rol === 'Administrador' && (
+              <button
+                type="button"
+                onClick={() => setIsUsuariosModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 text-slate-600 hover:bg-slate-100"
+                title="Gestión de Usuarios y Roles (RBAC)"
+              >
+                <SgpIcon name="security" className="w-3.5 h-3.5" />
+                <span>Usuarios</span>
+              </button>
+            )}
+          </nav>
         </div>
       </header>
 

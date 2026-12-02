@@ -1,53 +1,74 @@
 import ValidatedField from '../components/ValidatedField';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { todayISO } from '../../shared/fieldValidation.js';
-import { 
-  BadgeDollarSign, 
-  Calendar, 
-  User, 
-  Printer, 
-  RefreshCw, 
-  CheckCircle2, 
-  DollarSign, 
-  CreditCard,
+import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  BadgeDollarSign,
+  Calendar,
+  User,
+  Printer,
+  RefreshCw,
+  DollarSign,
   Building,
-  Layers,
   ArrowDownRight
 } from 'lucide-react';
 import { api } from '../services/api';
 import NexoLogo from '../components/NexoLogo';
+import { ConfirmActionModal } from '../components/ConfirmActionModal';
+import { obtenerFechaSantoDomingo } from '../../shared/fechas.js';
 
 const INSTITUCION = import.meta.env.VITE_CREDITOR_NOMBRE?.trim() || 'Nexo Crédito';
 
-export const CajaView = ({ onNotify }) => {
-  const [fecha, setFecha] = useState(todayISO);
+const DENOMINACIONES = [2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1];
+
+export const CajaView = ({ onNotify, currentUser }) => {
+  const [fecha, setFecha] = useState(obtenerFechaSantoDomingo());
   const requestSequence = useRef(0);
-  const [usuarioFiltro, setUsuarioFiltro] = useState('');
+  const [usuarioFiltro, setUsuarioFiltro] = useState(currentUser?.usuario || '');
   const [usuariosLista, setUsuariosLista] = useState([]);
   const [arqueoData, setArqueoData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [conteoDenominaciones, setConteoDenominaciones] = useState({});
+  const [observacionesCierre, setObservacionesCierre] = useState('');
+  const [isConfirmandoCierre, setIsConfirmandoCierre] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  const efectivoContado = DENOMINACIONES.reduce((total, denominacion) => (
+    total + denominacion * Number(conteoDenominaciones[denominacion] || 0)
+  ), 0);
+  const diferenciaEfectivo = Number((efectivoContado - Number(arqueoData?.porMetodoPago?.Efectivo || 0)).toFixed(2));
+  const puedeCerrarCajaActual = Boolean(currentUser?.usuario && usuarioFiltro === currentUser.usuario);
+  const esFechaActual = fecha === obtenerFechaSantoDomingo();
 
   // Cargar usuarios para el filtro
   useEffect(() => {
+    if (currentUser?.rol !== 'Administrador') return;
     api.getUsuarios().then(res => {
       setUsuariosLista(res.data || []);
-    }).catch(() => {});
-  }, []);
+    }).catch((err) => {
+      if (onNotify) onNotify(err.message || 'No fue posible cargar los usuarios de caja.', 'error');
+    });
+  }, [currentUser?.rol, onNotify]);
 
-  const loadArqueo = useCallback(async () => {
+  const loadArqueo = useCallback(async (notifyResult = false) => {
     const sequence = ++requestSequence.current;
     setIsLoading(true);
     try {
       const res = await api.getArqueoCaja({ fecha, usuario: usuarioFiltro });
-      if (sequence === requestSequence.current) setArqueoData(res.data);
+      if (sequence === requestSequence.current) {
+        setArqueoData(res.data);
+        if (notifyResult && onNotify) {
+          onNotify(`Arqueo consultado: ${res.data?.cantidadRecibos || 0} transacciones encontradas.`, 'query');
+        }
+      }
     } catch (err) {
       if (sequence === requestSequence.current && onNotify) onNotify(err.message, 'error');
     } finally {
       if (sequence === requestSequence.current) setIsLoading(false);
     }
-  }, [fecha, usuarioFiltro, onNotify]);
+  }, [fecha, onNotify, usuarioFiltro]);
 
   useEffect(() => {
+    // Actualiza el arqueo cuando cambian fecha o usuario seleccionados.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadArqueo();
   }, [loadArqueo]);
 
@@ -60,6 +81,20 @@ export const CajaView = ({ onNotify }) => {
     document.body.classList.add('printing-cash-closing');
     window.addEventListener('afterprint', limpiar, { once: true });
     try { window.print(); } catch (error) { limpiar(); throw error; }
+  };
+
+  const handleCerrarCaja = async () => {
+    setIsClosing(true);
+    try {
+      const res = await api.cerrarCaja({ fecha, denominaciones: conteoDenominaciones, observaciones: observacionesCierre });
+      setArqueoData((actual) => actual ? { ...actual, cierreUsuario: res.data } : actual);
+      setIsConfirmandoCierre(false);
+      onNotify?.('Cierre de caja guardado y auditado.', 'success');
+    } catch (error) {
+      onNotify?.(error.message || 'No se pudo guardar el cierre de caja.', 'error');
+    } finally {
+      setIsClosing(false);
+    }
   };
 
   return (
@@ -85,29 +120,36 @@ export const CajaView = ({ onNotify }) => {
             <ValidatedField rule="date"
               type="date"
               value={fecha}
+              max={obtenerFechaSantoDomingo()}
               onChange={(e) => setFecha(e.target.value)}
               className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
             />
           </div>
 
           {/* Usuario Filter */}
-          <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-            <User className="w-4 h-4 text-slate-400" />
-            <ValidatedField rule="select" as="select"
-              value={usuarioFiltro}
-              onChange={(e) => setUsuarioFiltro(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
-            >
-              <option value="">Todos los Cajeros</option>
-              {usuariosLista.map(u => (
-                <option key={u.id} value={u.usuario}>{u.nombre} ({u.usuario})</option>
-              ))}
-            </ValidatedField>
-          </div>
+          {currentUser?.rol === 'Administrador' ? (
+            <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+              <User className="w-4 h-4 text-slate-400" />
+              <ValidatedField rule="select" as="select"
+                value={usuarioFiltro}
+                onChange={(e) => setUsuarioFiltro(e.target.value)}
+                className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
+              >
+                <option value="">Todos los Cajeros</option>
+                {usuariosLista.map(u => (
+                  <option key={u.id} value={u.usuario}>{u.nombre} ({u.usuario})</option>
+                ))}
+              </ValidatedField>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              <User className="h-4 w-4 text-slate-400" /> {currentUser?.usuario || 'Mi caja'}
+            </div>
+          )}
 
           <button
             type="button"
-            onClick={loadArqueo}
+            onClick={() => loadArqueo(true)}
             disabled={isLoading}
             className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-all cursor-pointer"
             title="Refrescar"
@@ -128,13 +170,13 @@ export const CajaView = ({ onNotify }) => {
 
       {/* KPI Cards */}
       {arqueoData && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 print:hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 print:hidden">
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
             <div className="flex items-center justify-between text-slate-400 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider">Total Recaudado</span>
               <DollarSign className="w-5 h-5 text-emerald-500" />
             </div>
-            <p className="text-2xl font-black text-slate-900 font-mono">
+            <p className="text-2xl font-black text-slate-900 font-mono whitespace-nowrap">
               {formatMoneda(arqueoData.totalRecaudado)}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
@@ -147,7 +189,7 @@ export const CajaView = ({ onNotify }) => {
               <span className="text-xs font-semibold uppercase tracking-wider">Efectivo en Caja</span>
               <BadgeDollarSign className="w-5 h-5 text-emerald-600" />
             </div>
-            <p className="text-2xl font-black text-emerald-600 font-mono">
+            <p className="text-2xl font-black text-emerald-600 font-mono whitespace-nowrap">
               {formatMoneda(arqueoData.porMetodoPago.Efectivo)}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
@@ -160,7 +202,7 @@ export const CajaView = ({ onNotify }) => {
               <span className="text-xs font-semibold uppercase tracking-wider">Transferencias</span>
               <Building className="w-5 h-5 text-emerald-500" />
             </div>
-            <p className="text-2xl font-black text-emerald-600 font-mono">
+            <p className="text-2xl font-black text-emerald-600 font-mono whitespace-nowrap">
               {formatMoneda(arqueoData.porMetodoPago.Transferencia)}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
@@ -173,7 +215,7 @@ export const CajaView = ({ onNotify }) => {
               <span className="text-xs font-semibold uppercase tracking-wider">Mora Cobrada</span>
               <ArrowDownRight className="w-5 h-5 text-amber-500" />
             </div>
-            <p className="text-2xl font-black text-amber-600 font-mono">
+            <p className="text-2xl font-black text-amber-600 font-mono whitespace-nowrap">
               {formatMoneda(arqueoData.desgloseContable.totalMora)}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
@@ -181,6 +223,84 @@ export const CajaView = ({ onNotify }) => {
             </p>
           </div>
         </div>
+      )}
+
+      {arqueoData && puedeCerrarCajaActual && esFechaActual && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs print:hidden">
+          {arqueoData.cierreUsuario ? (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-bold text-emerald-800">Caja cerrada</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {arqueoData.cierreUsuario.cantidad_recibos} recibos · cerrada por {arqueoData.cierreUsuario.cerrado_por} · {new Date(arqueoData.cierreUsuario.cerrado_en).toLocaleString('es-DO')}
+                </p>
+              </div>
+              <div className="text-right text-sm">
+                <p>Esperado: <strong>{formatMoneda(arqueoData.cierreUsuario.efectivo_esperado)}</strong></p>
+                <p>Contado: <strong>{formatMoneda(arqueoData.cierreUsuario.efectivo_contado)}</strong></p>
+                <p className={Number(arqueoData.cierreUsuario.diferencia_efectivo) === 0 ? 'text-emerald-700' : 'text-rose-700'}>
+                  Diferencia: <strong>{formatMoneda(arqueoData.cierreUsuario.diferencia_efectivo)}</strong>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Conteo de efectivo para cierre</h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Efectivo esperado: {formatMoneda(arqueoData.porMetodoPago.Efectivo)} · El cierre impedirá registrar más recibos hoy para este usuario.
+                  </p>
+                </div>
+                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Pendiente de cierre</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {DENOMINACIONES.map((denominacion) => (
+                  <label key={denominacion} className="text-xs font-semibold text-slate-600">
+                    RD${denominacion}
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      value={conteoDenominaciones[denominacion] ?? ''}
+                      onChange={(event) => setConteoDenominaciones((actual) => ({
+                        ...actual,
+                        [denominacion]: event.target.value === '' ? '' : Math.max(0, Math.floor(Number(event.target.value)))
+                      }))}
+                      className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+                <label className="text-xs font-semibold text-slate-600">
+                  Observaciones {Math.abs(diferenciaEfectivo) >= 0.01 ? '(requeridas si hay diferencia)' : '(opcional)'}
+                  <input
+                    type="text"
+                    maxLength="500"
+                    value={observacionesCierre}
+                    onChange={(event) => setObservacionesCierre(event.target.value)}
+                    placeholder="Explique faltantes, sobrantes o incidencias"
+                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </label>
+                <p className="text-sm text-slate-700">Contado: <strong>{formatMoneda(efectivoContado)}</strong></p>
+                <button
+                  type="button"
+                  disabled={isClosing || isLoading || (Math.abs(diferenciaEfectivo) >= 0.01 && !observacionesCierre.trim())}
+                  onClick={() => setIsConfirmandoCierre(true)}
+                  className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Cerrar caja del día
+                </button>
+              </div>
+              <p className={`mt-3 text-xs font-semibold ${Math.abs(diferenciaEfectivo) < 0.01 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                Diferencia contra efectivo esperado: {formatMoneda(diferenciaEfectivo)}
+              </p>
+            </>
+          )}
+        </section>
       )}
 
       {/* Printable Sheet View */}
@@ -197,8 +317,12 @@ export const CajaView = ({ onNotify }) => {
                 </div>
               </div>
               <div className="nc-cash-document-title">
-                <h3 className="text-lg font-black text-slate-900">HOJA DE CIERRE Y ARQUEO DE CAJA</h3>
-                <p className="text-xs text-slate-500">Resumen diario de recaudación</p>
+                <h3 className="text-lg font-black text-slate-900">
+                  {arqueoData.cierreUsuario ? 'HOJA DE CIERRE Y ARQUEO DE CAJA' : 'ARQUEO DE CAJA'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {arqueoData.cierreUsuario ? 'Cierre diario registrado' : 'Consulta provisional · cierre pendiente'}
+                </p>
               </div>
               <div className="nc-cash-document-reference text-right text-xs text-slate-600">
                 <p><span className="font-semibold">Fecha de Cuadre:</span> {arqueoData.fecha}</p>
@@ -206,6 +330,17 @@ export const CajaView = ({ onNotify }) => {
               </div>
             </div>
           </div>
+
+          {arqueoData.cierreUsuario && (
+            <section className="nc-cash-finalized-summary mb-6 rounded-xl border border-slate-200 p-4">
+              <h4 className="mb-2 text-xs font-bold uppercase tracking-wider">Constancia de cierre</h4>
+              <p>Estado: {arqueoData.cierreUsuario.estado} · Cajero: {arqueoData.cierreUsuario.usuario_cajero} · Autorizó: {arqueoData.cierreUsuario.cerrado_por}</p>
+              <p>Efectivo esperado: {formatMoneda(arqueoData.cierreUsuario.efectivo_esperado)} · Efectivo contado: {formatMoneda(arqueoData.cierreUsuario.efectivo_contado)} · Diferencia: {formatMoneda(arqueoData.cierreUsuario.diferencia_efectivo)}</p>
+              <p>Fecha y hora del cierre: {new Date(arqueoData.cierreUsuario.cerrado_en).toLocaleString('es-DO')}</p>
+              {arqueoData.cierreUsuario.observaciones && <p>Observaciones: {arqueoData.cierreUsuario.observaciones}</p>}
+              <p>Conteo: {arqueoData.cierreUsuario.denominaciones.map((item) => `${item.cantidad} × RD$${item.denominacion}`).join(' · ') || 'Sin efectivo contado'}</p>
+            </section>
+          )}
 
           {/* Desglose Contable */}
           <div className="nc-cash-summary-grid grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -310,20 +445,39 @@ export const CajaView = ({ onNotify }) => {
           </div>
 
           {/* Firmas de Arqueo */}
-          <div className="nc-cash-signatures grid grid-cols-2 gap-12 mt-12 pt-6 border-t border-slate-200 text-center text-xs">
-            <div>
-              <div className="border-t border-slate-400 w-48 mx-auto mb-1.5"></div>
-              <p className="font-bold text-slate-900">Firma del Cajero(a)</p>
-              <p className="text-[11px] text-slate-500">{arqueoData.usuarioFiltro}</p>
+          {arqueoData.cierreUsuario && (
+            <div className="nc-cash-signatures grid grid-cols-2 gap-12 mt-12 pt-6 border-t border-slate-200 text-center text-xs">
+              <div>
+                <div className="border-t border-slate-400 w-48 mx-auto mb-1.5"></div>
+                <p className="font-bold text-slate-900">Firma del Cajero(a)</p>
+                <p className="text-[11px] text-slate-500">{arqueoData.usuarioFiltro}</p>
+              </div>
+              <div>
+                <div className="border-t border-slate-400 w-48 mx-auto mb-1.5"></div>
+                <p className="font-bold text-slate-900">Firma del Supervisor / Auditor</p>
+                <p className="text-[11px] text-slate-500">Administración General</p>
+              </div>
             </div>
-            <div>
-              <div className="border-t border-slate-400 w-48 mx-auto mb-1.5"></div>
-              <p className="font-bold text-slate-900">Firma del Supervisor / Auditor</p>
-              <p className="text-[11px] text-slate-500">Administración General</p>
-            </div>
-          </div>
+          )}
         </div>
       )}
+
+      <ConfirmActionModal
+        isOpen={isConfirmandoCierre}
+        onClose={() => setIsConfirmandoCierre(false)}
+        onConfirm={handleCerrarCaja}
+        title="Confirmar cierre de caja"
+        description="Se guardará el arqueo de hoy con el conteo físico y no podrás registrar más recibos en esta caja para la fecha seleccionada."
+        details={[
+          { label: 'Fecha', value: fecha },
+          { label: 'Cajero', value: currentUser?.usuario || '' },
+          { label: 'Efectivo esperado', value: formatMoneda(arqueoData?.porMetodoPago?.Efectivo) },
+          { label: 'Efectivo contado', value: formatMoneda(efectivoContado) },
+          { label: 'Diferencia', value: formatMoneda(diferenciaEfectivo) }
+        ]}
+        confirmLabel="Cerrar caja"
+        isProcessing={isClosing}
+      />
     </div>
   );
 };

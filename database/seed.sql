@@ -6,6 +6,7 @@
 -- ==============================================================
 
 -- 0. USUARIOS DEL SISTEMA (ROLES: Administrador, Oficial, Cajero)
+-- Solo desarrollo/pruebas; NODE_ENV=production no carga este archivo.
 -- Contraseñas por defecto:
 -- admin   -> admin123
 -- oficial -> oficial123

@@ -1,6 +1,6 @@
 import { clientErrors } from '../../shared/fieldValidation.js';
 import { db, runInTransaction } from '../db/database.js';
-import { validarDocumento } from '../utils/validators.js';
+import { validarDocumento, validarTelefono } from '../utils/validators.js';
 
 export const clienteService = {
   /**
@@ -141,6 +141,33 @@ export const clienteService = {
         throw new Error(validDoc.error);
       }
       const numDoc = validDoc.formateado;
+
+      const telefonos = Array.isArray(data.telefonos)
+        ? data.telefonos.filter((telefono) => typeof telefono?.numero === 'string' && telefono.numero.trim())
+        : [];
+      if (telefonos.length === 0) {
+        throw new Error('Debe registrar al menos un teléfono de contacto.');
+      }
+      telefonos.forEach((telefono) => {
+        if (!validarTelefono(telefono.numero)) {
+          throw new Error('Cada teléfono debe contener al menos 10 dígitos.');
+        }
+        if (!['celular', 'casa', 'trabajo'].includes(telefono.tipo || 'celular')) {
+          throw new Error('El tipo de teléfono no es válido.');
+        }
+      });
+
+      const referencias = Array.isArray(data.referencias) ? data.referencias : [];
+      referencias.forEach((referencia) => {
+        const nombre = typeof referencia?.nombre === 'string' ? referencia.nombre.trim() : '';
+        const telefono = typeof referencia?.telefono === 'string' ? referencia.telefono.trim() : '';
+        if ((nombre || telefono) && (!nombre || !telefono)) {
+          throw new Error('Cada referencia debe incluir nombre y teléfono.');
+        }
+        if (telefono && !validarTelefono(telefono)) {
+          throw new Error('Cada teléfono de referencia debe contener al menos 10 dígitos.');
+        }
+      });
 
       // 2. Verificar unicidad de documento si es nuevo o si cambió
       const existing = await db.prepare('SELECT id FROM clientes WHERE numero_documento = ?').get(numDoc);
@@ -290,9 +317,9 @@ export const clienteService = {
         );
       }
 
-      // Vincular en clientes_garantes si hay garante
+      // Reemplazar la relación anterior también cuando se quite el garante.
+      await db.prepare('DELETE FROM clientes_garantes WHERE cliente_id = ?').run(clienteId);
       if (garanteId) {
-        await db.prepare('DELETE FROM clientes_garantes WHERE cliente_id = ?').run(clienteId);
         await db.prepare(`
           INSERT INTO clientes_garantes (cliente_id, garante_id)
           VALUES (?, ?)
@@ -306,36 +333,39 @@ export const clienteService = {
           INSERT INTO clientes_telefonos (cliente_id, tipo, numero, principal)
           VALUES (?, ?, ?, ?)
         `);
-        const selectedPrincipal = data.telefonos.findIndex(tel => Number(tel.principal) === 1);
-        const principalIndex = selectedPrincipal < 0 ? 0 : selectedPrincipal;
+        const principalMarcado = data.telefonos.findIndex((tel) => Number(tel?.principal) === 1 || tel?.principal === true);
+        const primerTelefonoRegistrado = data.telefonos.findIndex((tel) => typeof tel?.numero === 'string' && tel.numero.trim());
+        const indicePrincipal = principalMarcado >= 0 ? principalMarcado : primerTelefonoRegistrado;
         for (const [idx, tel] of data.telefonos.entries()) {
           if (tel.numero && tel.numero.trim()) {
             await insertTel.run(
               clienteId,
               tel.tipo || 'celular',
               tel.numero.trim(),
-              idx === principalIndex ? 1 : 0
+              idx === indicePrincipal ? 1 : 0
             );
           }
         }
       }
 
       // Guardar Datos Laborales
-      if (data.laborales && data.laborales.empresa) {
+      if (data.laborales !== undefined) {
         await db.prepare('DELETE FROM clientes_laborales WHERE cliente_id = ?').run(clienteId);
-        await db.prepare(`
+        if (typeof data.laborales?.empresa === 'string' && data.laborales.empresa.trim()) {
+          await db.prepare(`
           INSERT INTO clientes_laborales (
             cliente_id, empresa, cargo_ocupacion, tiempo_laborando, sueldo, telefono_empresa, direccion_empresa
           ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          clienteId,
-          data.laborales.empresa.trim(),
-          data.laborales.cargo_ocupacion ? data.laborales.cargo_ocupacion.trim() : '',
-          data.laborales.tiempo_laborando ? data.laborales.tiempo_laborando.trim() : '',
-          Number(data.laborales.sueldo) || 0,
-          data.laborales.telefono_empresa ? data.laborales.telefono_empresa.trim() : '',
-          data.laborales.direccion_empresa ? data.laborales.direccion_empresa.trim() : ''
-        );
+          `).run(
+            clienteId,
+            data.laborales.empresa.trim(),
+            data.laborales.cargo_ocupacion ? data.laborales.cargo_ocupacion.trim() : '',
+            data.laborales.tiempo_laborando ? data.laborales.tiempo_laborando.trim() : '',
+            Number(data.laborales.sueldo) || 0,
+            data.laborales.telefono_empresa ? data.laborales.telefono_empresa.trim() : '',
+            data.laborales.direccion_empresa ? data.laborales.direccion_empresa.trim() : ''
+          );
+        }
       }
 
       // Guardar Referencias Personales (3 referencias)

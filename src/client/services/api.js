@@ -24,7 +24,12 @@ async function request(endpoint, options = {}) {
     config.body = JSON.stringify(config.body);
   }
 
-  const response = await fetch(url, config);
+  let response;
+  try {
+    response = await fetch(url, config);
+  } catch {
+    throw new Error('No fue posible conectar con el servidor. Verifique la conexión e inténtelo nuevamente.');
+  }
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
@@ -35,7 +40,12 @@ async function request(endpoint, options = {}) {
         localStorage.removeItem('sgp_auth_user');
       }
     }
-    throw new Error(data.error || `Error ${response.status}: ${response.statusText}`);
+    const fallbackMessage = response.status >= 500
+      ? 'La operación no pudo completarse. No se guardaron cambios.'
+      : response.status === 409
+        ? 'La operación entra en conflicto con información ya registrada.'
+        : 'Revise los datos ingresados e inténtelo nuevamente.';
+    throw new Error(data.error || data.message || fallbackMessage);
   }
 
   return data;
@@ -61,6 +71,7 @@ export const api = {
     const q = new URLSearchParams(params).toString();
     return request(`/caja/arqueo${q ? `?${q}` : ''}`);
   },
+  cerrarCaja: (data) => request('/caja/cierres', { method: 'POST', body: data }),
 
   // Dashboard
   getDashboard: () => request('/dashboard'),
