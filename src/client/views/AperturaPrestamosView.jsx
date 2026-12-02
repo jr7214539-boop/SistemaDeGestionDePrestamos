@@ -1,3 +1,5 @@
+import ConsultasView from './ConsultasView';
+import { Modal } from '../components/Modal';
 import ValidatedField from '../components/ValidatedField';
 import { todayISO } from '../../shared/fieldValidation.js';
 import React, { useState, useEffect } from 'react';
@@ -20,7 +22,9 @@ import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { TiposPrestamoModal } from '../components/TiposPrestamoModal';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 
-export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) => {
+export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato, currentUser }) => {
+  const [editorOpen,setEditorOpen] = useState(false);
+  const [refreshKey,setRefreshKey] = useState(0);
   const [catalogos, setCatalogos] = useState({
     tiposPrestamo: [],
     tiposPlazo: [],
@@ -156,6 +160,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
         cliente_id: clienteSeleccionado.id,
         fecha_primer_pago: proyeccion.fechaPrimerPago
       });
+      setEditorOpen(false);setRefreshKey(key=>key+1);
       if (onNotify) onNotify(`¡Préstamo aperturado exitosamente! Contrato #${res.data.numero}`, 'success');
       if (onOpenContrato) onOpenContrato(res.data);
       // Reset
@@ -204,7 +209,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
     {
       header: 'Clasificación',
       render: (c) => (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
           {c.clasificacion}
         </span>
       )
@@ -213,11 +218,14 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-3"><button className="nc-record-button" onClick={()=>{setFormData(initialParams);setProyeccion(null);setClienteSeleccionado(null);setEditorOpen(true);}}>Nuevo préstamo</button><button className="nc-record-button" onClick={()=>setIsTiposModalOpen(true)}>Tipos de préstamo</button></div>
+      <ConsultasView title="Préstamos" refreshKey={refreshKey} currentUser={currentUser} onNotify={onNotify} onNavigate={onNavigate} onOpenContrato={onOpenContrato} />
+      <Modal isOpen={editorOpen} onClose={()=>{if(!isSaving)setEditorOpen(false);}} title="Nuevo préstamo" maxWidth="max-w-6xl">
       {/* Top Header */}
       <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
               <Calculator className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Apertura de Préstamos</h2>
@@ -243,7 +251,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             disabled={isCalculating}
             className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs disabled:opacity-50"
           >
-            <Calculator className="w-4 h-4 text-indigo-400" />
+            <Calculator className="w-4 h-4 text-emerald-400" />
             <span>{isCalculating ? 'Calculando...' : 'Calcular Simulación'}</span>
           </button>
 
@@ -252,7 +260,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             onClick={handleGuardar}
             disabled={isSaving || !proyeccion}
             className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${proyeccion
-                ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
               }`}
           >
@@ -269,7 +277,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             <button
               type="button"
               onClick={handleOpenClientModal}
-              className="px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center space-x-2 transition-colors border border-indigo-200"
+              className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center space-x-2 transition-colors border border-emerald-200"
             >
               <Search className="w-4 h-4" />
               <span>{clienteSeleccionado ? 'Cambiar Cliente' : 'Seleccionar Cliente (Modal)'}</span>
@@ -284,7 +292,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                   <span className="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
                     {clienteSeleccionado.numero_documento}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
                     Clase: {clienteSeleccionado.clasificacion}
                   </span>
                 </div>
@@ -311,7 +319,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                 <span className="font-mono font-bold text-rose-600">{formatMoneda(clienteSeleccionado.credito_utilizado)}</span>
               </div>
               <div>
-                <span className="text-indigo-600 block text-[10px] uppercase font-bold">Disponible</span>
+                <span className="text-emerald-600 block text-[10px] uppercase font-bold">Disponible</span>
                 <span className={`font-mono font-extrabold text-sm ${clienteSeleccionado.credito_disponible < formData.monto ? 'text-rose-600' : 'text-emerald-600'
                   }`}>
                   {formatMoneda(clienteSeleccionado.credito_disponible)}
@@ -346,7 +354,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                   setFormData({ ...formData, monto: Number(e.target.value) });
                   setProyeccion(null);
                 }}
-                className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-indigo-700 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-emerald-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
               />
             </div>
           </div>
@@ -365,7 +373,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                 setFormData({ ...formData, plazo: Number(e.target.value) });
                 setProyeccion(null);
               }}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
             />
           </div>
 
@@ -384,7 +392,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                   setFormData({ ...formData, tasa: Number(e.target.value) });
                   setProyeccion(null);
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
             </div>
@@ -397,7 +405,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               <button
                 type="button"
                 onClick={() => setIsTiposModalOpen(true)}
-                className="text-[10px] text-indigo-600 hover:text-indigo-800 font-bold flex items-center space-x-0.5"
+                className="text-[10px] text-emerald-600 hover:text-emerald-800 font-bold flex items-center space-x-0.5"
                 title="Crear nuevo tipo de préstamo al vuelo"
               >
                 <Plus className="w-3 h-3" />
@@ -410,7 +418,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                 setFormData({ ...formData, tipo_prestamo_id: Number(e.target.value) });
                 setProyeccion(null);
               }}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
             >
               {catalogos.tiposPrestamo.map(tp => (
                 <option key={tp.id} value={tp.id}>{tp.nombre}</option>
@@ -427,7 +435,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                 setFormData({ ...formData, tipo_plazo_id: Number(e.target.value) });
                 setProyeccion(null);
               }}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white font-medium"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white font-medium"
             >
               {catalogos.tiposPlazo.map(tpl => (
                 <option key={tpl.id} value={tpl.id}>{tpl.nombre} ({tpl.dias} días)</option>
@@ -444,7 +452,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                 setFormData({ ...formData, tipo_amortizacion_id: Number(e.target.value) });
                 setProyeccion(null);
               }}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white font-medium"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white font-medium"
             >
               {catalogos.tiposAmortizacion.map(ta => (
                 <option key={ta.id} value={ta.id}>{ta.nombre}</option>
@@ -498,7 +506,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                       setFormData({ ...formData, incluye_sabado: e.target.checked });
                       setProyeccion(null);
                     }}
-                    className="rounded text-indigo-600 focus:ring-indigo-500"
+                    className="rounded text-emerald-600 focus:ring-emerald-500"
                   />
                   <span>Cobrar Sábados</span>
                 </label>
@@ -510,7 +518,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                       setFormData({ ...formData, incluye_domingo: e.target.checked });
                       setProyeccion(null);
                     }}
-                    className="rounded text-indigo-600 focus:ring-indigo-500"
+                    className="rounded text-emerald-600 focus:ring-emerald-500"
                   />
                   <span>Cobrar Domingos</span>
                 </label>
@@ -541,7 +549,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                   setFormData({ ...formData, gasto_cierre_financiado: e.target.checked });
                   setProyeccion(null);
                 }}
-                className="rounded text-indigo-600 focus:ring-indigo-500"
+                className="rounded text-emerald-600 focus:ring-emerald-500"
               />
               <span className="font-medium">Financiar gasto en las cuotas</span>
             </label>
@@ -612,7 +620,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
                 Simulación Generada: {proyeccion.tipoAmortizacion.nombre}
               </span>
               <h3 className="text-base font-extrabold text-slate-900 mt-1">Tabla de Amortización Virtual</h3>
@@ -633,7 +641,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
               </div>
               <div className="border-l border-slate-200 pl-4">
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">Total a Pagar</span>
-                <span className="font-mono font-extrabold text-indigo-700 text-sm">{formatMoneda(proyeccion.totalPagar)}</span>
+                <span className="font-mono font-extrabold text-emerald-700 text-sm">{formatMoneda(proyeccion.totalPagar)}</span>
               </div>
             </div>
           </div>
@@ -649,7 +657,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                   <th className="py-2.5 px-3 text-right">Interés</th>
                   <th className="py-2.5 px-3 text-right">Seguro</th>
                   {formData.gasto_cierre_financiado && <th className="py-2.5 px-3 text-right">Gasto Cierre</th>}
-                  <th className="py-2.5 px-3 text-right font-bold text-indigo-900">Cuota Total</th>
+                  <th className="py-2.5 px-3 text-right font-bold text-emerald-900">Cuota Total</th>
                   <th className="py-2.5 px-3 text-right">Balance</th>
                   <th className="py-2.5 px-3 text-center">Restantes</th>
                 </tr>
@@ -665,7 +673,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
                     {formData.gasto_cierre_financiado && (
                       <td className="py-2 px-3 text-right text-slate-500">{formatMoneda(c.gasto_cierre)}</td>
                     )}
-                    <td className="py-2 px-3 text-right font-bold text-indigo-700">{formatMoneda(c.valor_cuota)}</td>
+                    <td className="py-2 px-3 text-right font-bold text-emerald-700">{formatMoneda(c.valor_cuota)}</td>
                     <td className="py-2 px-3 text-right text-slate-600">{formatMoneda(c.balance)}</td>
                     <td className="py-2 px-3 text-center font-sans text-slate-400">{c.cuotas_restantes}</td>
                   </tr>
@@ -676,6 +684,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
         </div>
       )}
 
+      </Modal>
       {/* Client Consultation Modal */}
       <ModalDeConsulta
         isOpen={isClientModalOpen}

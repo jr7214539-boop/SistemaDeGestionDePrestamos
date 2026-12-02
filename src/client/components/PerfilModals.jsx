@@ -47,8 +47,8 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
       setError('Por favor ingrese su contraseña actual.');
       return;
     }
-    if (newPassword.length < 10 || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
-      setError('Use al menos 10 caracteres, con mayúsculas, minúsculas y números.');
+    if (newPassword.trim().length < 6) {
+      setError('Use al menos 6 caracteres.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -136,7 +136,7 @@ export function CambiarPasswordModal({ isOpen, onClose, onNotify }) {
                 type={showNew ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="10 caracteres, mayúsculas, minúsculas y números"
+                placeholder="Mínimo 6 caracteres"
                 required
                 minLength={10}
                 className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700/15 focus:border-emerald-700 transition-all font-mono"

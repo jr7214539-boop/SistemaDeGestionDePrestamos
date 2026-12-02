@@ -1,3 +1,4 @@
+import EditButton from '../components/EditButton';
 import ValidatedForm from '../components/ValidatedForm';
 import ValidatedField from '../components/ValidatedField';
 import { formatDocument, clientErrors } from '../../shared/fieldValidation.js';
@@ -19,7 +20,8 @@ import {
   Info
 } from 'lucide-react';
 import { api } from '../services/api';
-import { ModalDeConsulta } from '../components/ModalDeConsulta';
+import { Modal } from '../components/Modal';
+import RecordTable from '../components/RecordTable';
 import {
   preventInvalidPositiveNumberKey,
   formatPhoneNumber,
@@ -30,14 +32,21 @@ import {
 const ClienteUbicacionMap = lazy(() => import('../components/ClienteUbicacionMap')
   .then((module) => ({ default: module.ClienteUbicacionMap })));
 
-export const ClientesView = ({ onNotify }) => {
+export const ClientesView = ({ onNotify, initialClientId }) => {
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [rows, setRows] = useState([]);
+  const [loadingRows, setLoadingRows] = useState(true);
+  const refreshRows = async () => {
+    setLoadingRows(true);
+    try { const res = await api.getClientes({limit:500}); setRows(res.data || []); }
+    catch(error) { onNotify?.(error.message, 'error'); }
+    finally { setLoadingRows(false); }
+  };
+  useEffect(() => { refreshRows(); }, []);
   // Estado del formulario
   const [fieldErrors, setFieldErrors] = useState({});
   const [activeTab, setActiveTab] = useState('generales'); // generales, direccion, telefonos, garante, laborales, referencias, familiares
   const [catalogos, setCatalogos] = useState({ tiposDocumento: [], nacionalidades: [] });
-  const [isConsultModalOpen, setIsConsultModalOpen] = useState(false);
-  const [consultData, setConsultData] = useState([]);
-  const [isConsultLoading, setIsConsultLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
@@ -310,29 +319,17 @@ export const ClientesView = ({ onNotify }) => {
     }
   };
 
-  // Abrir Modal de Consulta para Modificar Cliente
-  const handleOpenConsultModal = async () => {
-    setIsConsultLoading(true);
-    setIsConsultModalOpen(true);
-    try {
-      const res = await api.getClientes();
-      setConsultData(res.data || []);
-    } catch (err) {
-      if (onNotify) onNotify('Error cargando lista de clientes.', 'error');
-    } finally {
-      setIsConsultLoading(false);
-    }
-  };
-
   const handleSelectFromConsult = (cli) => {
     api.getClienteById(cli.id).then(res => {
       cargarClienteEnFormulario(res.data);
+      setFieldErrors({});setActiveTab('generales');setIsEditorOpen(true);
       if (onNotify) onNotify(`Cliente cargado: ${res.data.nombres} ${res.data.apellidos}`, 'success');
     }).catch(err => {
       if (onNotify) onNotify(err.message, 'error');
     });
   };
 
+  useEffect(() => { if (initialClientId) handleSelectFromConsult({id: initialClientId}); }, [initialClientId]);
   const handleSeleccionarUbicacion = async ({ lat, lng, precision = 'manual', resolverDireccion = true }) => {
     const latitud = Number(lat.toFixed(6));
     const longitud = Number(lng.toFixed(6));
@@ -485,7 +482,7 @@ export const ClientesView = ({ onNotify }) => {
     try {
       const res = await api.saveCliente(formData);
       if (onNotify) onNotify(res.message || 'Cliente guardado exitosamente.', 'success');
-      cargarClienteEnFormulario(res.data);
+      cargarClienteEnFormulario(res.data);setIsEditorOpen(false);await refreshRows();
     } catch (err) {
       if (onNotify) onNotify(err.message, 'error');
     } finally {
@@ -541,7 +538,7 @@ export const ClientesView = ({ onNotify }) => {
       render: (c) => (
         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
           c.clasificacion === 'Excelente' || c.clasificacion === 'A' ? 'bg-emerald-50 text-emerald-700' :
-          c.clasificacion === 'Bueno' || c.clasificacion === 'B' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
+          c.clasificacion === 'Bueno' || c.clasificacion === 'B' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
         }`}>
           {c.clasificacion}
         </span>
@@ -561,11 +558,14 @@ export const ClientesView = ({ onNotify }) => {
 
   return (
     <div className="space-y-6">
+      <div className="nc-module-header bg-white p-5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Clientes y garantes</h2><p className="text-sm">Busque una persona y abra su ficha para editarla.</p></div><button className="nc-record-button" onClick={()=>{handleReset();setIsEditorOpen(true);}}>Nuevo cliente</button></div>
+      <RecordTable rows={rows} columns={[...consultColumns,{header:'Acciones',render:row=><EditButton onClick={()=>handleSelectFromConsult(row)} label={'Editar a '+row.nombres+' '+row.apellidos} />}]} loading={loadingRows} onRefresh={refreshRows} onOpen={handleSelectFromConsult} placeholder="Buscar cliente por nombre, documento o correo" />
+      <Modal isOpen={isEditorOpen} onClose={()=>{if(!isSaving)setIsEditorOpen(false);}} title={formData.id ? 'Editar cliente' : 'Nuevo cliente'} maxWidth="max-w-6xl">
       {/* Header & Main Control Toolbar */}
       <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
               <Users className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Registro de Clientes y Garantes</h2>
@@ -576,17 +576,6 @@ export const ClientesView = ({ onNotify }) => {
         </div>
 
         <div className="flex items-center space-x-2">
-          {/* BOTÓN CONVENCIÓN DE MODIFICAR */}
-          <button
-            type="button"
-            onClick={handleOpenConsultModal}
-            className="px-4 py-2 rounded-xl border border-slate-300 hover:border-indigo-400 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs"
-            title="Abrir modal de consulta para seleccionar cliente a modificar"
-          >
-            <Search className="w-4 h-4 text-indigo-600" />
-            <span>Buscar / Modificar</span>
-          </button>
-
           <button
             type="button"
             onClick={handleReset}
@@ -601,7 +590,7 @@ export const ClientesView = ({ onNotify }) => {
             type="button"
             onClick={handleSubmit}
             disabled={isSaving}
-            className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md shadow-indigo-600/20 disabled:opacity-50"
+            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             <span>{isSaving ? 'Guardando...' : formData.id ? 'Actualizar Cliente' : 'Guardar Cliente'}</span>
@@ -629,11 +618,11 @@ export const ClientesView = ({ onNotify }) => {
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2.5 rounded-t-xl transition-all flex items-center space-x-2 whitespace-nowrap border-b-2 font-medium ${
                 isActive
-                  ? 'border-emerald-700 bg-white text-indigo-700 shadow-xs'
+                  ? 'border-emerald-700 bg-white text-emerald-700 shadow-xs'
                   : 'border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100/50'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+              <Icon className={`w-4 h-4 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} />
               <span>{tab.label}</span>
             </button>
           );
@@ -654,7 +643,7 @@ export const ClientesView = ({ onNotify }) => {
                 <ValidatedField rule="select" as="select" externalError={fieldErrors["tipo_documento_id"]}
                   value={formData.tipo_documento_id}
                   onChange={(e) => setFormData({ ...formData, tipo_documento_id: Number(e.target.value), numero_documento: '' })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 >
                   {catalogos.tiposDocumento.map(td => (
                     <option key={td.id} value={td.id}>{td.nombre}</option>
@@ -675,7 +664,7 @@ export const ClientesView = ({ onNotify }) => {
                     : Number(formData.tipo_documento_id) === 2
                       ? '0-00-00000-0'
                       : 'ABC-123456'}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 />
                 <span className="text-[10px] text-slate-400 mt-1 block">Búsqueda inversa automática si ya está registrado como garante.</span>
               </div>
@@ -685,7 +674,7 @@ export const ClientesView = ({ onNotify }) => {
                 <ValidatedField rule="select" as="select" externalError={fieldErrors["nacionalidad_id"]}
                   value={formData.nacionalidad_id}
                   onChange={(e) => setFormData({ ...formData, nacionalidad_id: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 >
                   {catalogos.nacionalidades.map(n => (
                     <option key={n.id} value={n.id}>{n.nombre}</option>
@@ -702,7 +691,7 @@ export const ClientesView = ({ onNotify }) => {
                   onChange={(e) => setFormData({ ...formData, nombres: sanitizePersonName(e.target.value) })}
                   autoComplete="given-name"
                   placeholder="Ej. Juan Alberto"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 />
               </div>
 
@@ -715,7 +704,7 @@ export const ClientesView = ({ onNotify }) => {
                   onChange={(e) => setFormData({ ...formData, apellidos: sanitizePersonName(e.target.value) })}
                   autoComplete="family-name"
                   placeholder="Ej. Pérez Rosario"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 />
               </div>
 
@@ -726,7 +715,7 @@ export const ClientesView = ({ onNotify }) => {
                   required
                   value={formData.fecha_nacimiento}
                   onChange={(e) => setFormData({ ...formData, fecha_nacimiento: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 />
               </div>
 
@@ -735,7 +724,7 @@ export const ClientesView = ({ onNotify }) => {
                 <ValidatedField rule="select" as="select" externalError={fieldErrors["estado_civil"]}
                   value={formData.estado_civil}
                   onChange={(e) => setFormData({ ...formData, estado_civil: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 >
                   <option value="Soltero">Soltero(a)</option>
                   <option value="Casado">Casado(a)</option>
@@ -752,7 +741,7 @@ export const ClientesView = ({ onNotify }) => {
                   value={formData.correo}
                   onChange={(e) => setFormData({ ...formData, correo: e.target.value })}
                   placeholder="cliente@ejemplo.com"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 />
               </div>
 
@@ -766,7 +755,7 @@ export const ClientesView = ({ onNotify }) => {
                   value={formData.limite_credito}
                   onKeyDown={preventInvalidPositiveNumberKey}
                   onChange={(e) => setFormData({ ...formData, limite_credito: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-indigo-700 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-emerald-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 />
               </div>
 
@@ -775,7 +764,7 @@ export const ClientesView = ({ onNotify }) => {
                 <ValidatedField rule="select" as="select" externalError={fieldErrors["clasificacion"]}
                   value={formData.clasificacion}
                   onChange={(e) => setFormData({ ...formData, clasificacion: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 >
                   <option value="Excelente">Excelente (A)</option>
                   <option value="Bueno">Bueno (B)</option>
@@ -788,7 +777,7 @@ export const ClientesView = ({ onNotify }) => {
                 <ValidatedField rule="select" as="select" externalError={fieldErrors["estado"]}
                   value={formData.estado}
                   onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                 >
                   <option value="Activo">Activo</option>
                   <option value="Inactivo">Inactivo (Inactivación lógica)</option>
@@ -826,7 +815,7 @@ export const ClientesView = ({ onNotify }) => {
                     onChange={handleDireccionChange}
                     onBlur={handleGeocodificarDireccion}
                     placeholder="Calle, Número de casa o edificio, Sector, Municipio, Provincia..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                   />
                 </div>
 
@@ -837,7 +826,7 @@ export const ClientesView = ({ onNotify }) => {
                     value={formData.referencia_direccion}
                     onChange={(e) => setFormData({ ...formData, referencia_direccion: e.target.value })}
                     placeholder="Ej. Frente a la farmacia Carol, cerca del parque central..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                   />
                 </div>
 
@@ -921,7 +910,7 @@ export const ClientesView = ({ onNotify }) => {
               <button
                 type="button"
                 onClick={handleAddTelefono}
-                className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold flex items-center space-x-1"
+                className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold flex items-center space-x-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Agregar Teléfono</span>
@@ -1255,7 +1244,7 @@ export const ClientesView = ({ onNotify }) => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {formData.referencias.map((ref, idx) => (
                 <div key={idx} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                  <span className="text-xs font-bold text-indigo-700 uppercase">Referencia #{idx + 1} *</span>
+                  <span className="text-xs font-bold text-emerald-700 uppercase">Referencia #{idx + 1} *</span>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">Nombre Completo *</label>
                     <ValidatedField rule="name" externalError={fieldErrors['referencias.' + idx + '.nombre']}
@@ -1376,17 +1365,7 @@ export const ClientesView = ({ onNotify }) => {
         )}
       </ValidatedForm>
 
-      {/* Modal de Consulta de Clientes (CONVENCIÓN DE MODIFICAR) */}
-      <ModalDeConsulta
-        isOpen={isConsultModalOpen}
-        onClose={() => setIsConsultModalOpen(false)}
-        title="Consulta y Modificación de Clientes"
-        data={consultData}
-        columns={consultColumns}
-        onSelect={handleSelectFromConsult}
-        searchPlaceholder="Buscar por cédula, RNC, nombre o correo..."
-        isLoading={isConsultLoading}
-      />
+      </Modal>
     </div>
   );
 };

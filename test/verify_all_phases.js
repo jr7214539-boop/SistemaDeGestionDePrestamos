@@ -502,11 +502,11 @@ console.log('\n--- FASE 7: ENDURECIMIENTO DE PRODUCCIÓN Y CONCURRENCIA ---');
 
   let weakPasswordRejected = false;
   try {
-    await authService.create({ nombre: 'Usuario Débil', usuario: 'debil', password: '123456', rol: 'Cajero' });
+    await authService.create({ nombre: 'Usuario Débil', usuario: 'debil', password: '12345', rol: 'Cajero' });
   } catch (error) {
     weakPasswordRejected = true;
   }
-  assert(weakPasswordRejected, 'Seguridad: rechaza contraseñas débiles al crear usuarios');
+  assert(weakPasswordRejected, 'Seguridad: rechaza contraseñas de menos de 6 caracteres');
 
   const sessionA = await authService.login('admin', 'admin123');
   const sessionB = await authService.login('admin', 'admin123');

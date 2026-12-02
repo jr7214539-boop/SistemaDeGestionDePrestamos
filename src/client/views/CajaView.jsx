@@ -112,7 +112,7 @@ export const CajaView = ({ onNotify }) => {
             className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-all cursor-pointer"
             title="Refrescar"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-indigo-600' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-emerald-600' : ''}`} />
           </button>
 
           <button
@@ -158,9 +158,9 @@ export const CajaView = ({ onNotify }) => {
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
             <div className="flex items-center justify-between text-slate-400 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider">Transferencias</span>
-              <Building className="w-5 h-5 text-blue-500" />
+              <Building className="w-5 h-5 text-emerald-500" />
             </div>
-            <p className="text-2xl font-black text-blue-600 font-mono">
+            <p className="text-2xl font-black text-emerald-600 font-mono">
               {formatMoneda(arqueoData.porMetodoPago.Transferencia)}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
@@ -248,7 +248,7 @@ export const CajaView = ({ onNotify }) => {
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-200/60">
                   <span className="text-slate-600">Transferencias Bancarias:</span>
-                  <span className="font-mono font-bold text-blue-600">{formatMoneda(arqueoData.porMetodoPago.Transferencia)}</span>
+                  <span className="font-mono font-bold text-emerald-600">{formatMoneda(arqueoData.porMetodoPago.Transferencia)}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-200/60">
                   <span className="text-slate-600">Cheques:</span>

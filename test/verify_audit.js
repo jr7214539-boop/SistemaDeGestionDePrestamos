@@ -23,6 +23,10 @@ const rollbackCase = async callback => {
 };
 const administrator = await db.prepare("SELECT id FROM usuarios WHERE rol='Administrador' AND estado='Activo' ORDER BY id LIMIT 1").get();
 await rollbackCase(async () => {
+  const user = await authService.create({nombre:'Prueba Clave',usuario:'clave_simple_prueba',password:'abcdef',rol:'Cajero'});
+  check(Boolean(user.id), 'Se acepta una contraseña de 6 letras sin requisitos de composición');
+});
+await rollbackCase(async () => {
   const receipt = await db.prepare('SELECT id, fecha, monto_recibido FROM recibos_ingreso WHERE estado=\'Activo\' ORDER BY id LIMIT 1').get();
   assert.ok(receipt);
   await db.prepare("UPDATE recibos_ingreso SET metodo_pago='Efectivo'").run();

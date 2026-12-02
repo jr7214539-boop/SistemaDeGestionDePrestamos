@@ -456,7 +456,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
               value={emailDestino}
               onChange={(e) => setEmailDestino(e.target.value)}
               placeholder="cliente@ejemplo.com"
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
           </div>
           <div className="flex justify-end space-x-2 pt-2 border-t border-slate-100">
@@ -470,7 +470,7 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
             <button
               type="submit"
               disabled={isSendingEmail}
-              className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center space-x-1.5 disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center space-x-1.5 disabled:opacity-50"
             >
               <Mail className="w-4 h-4" />
               <span>{isSendingEmail ? 'Enviando...' : 'Enviar Recibo'}</span>

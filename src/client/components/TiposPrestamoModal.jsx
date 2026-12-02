@@ -1,3 +1,4 @@
+import EditButton from './EditButton';
 import ValidatedForm from './ValidatedForm';
 import ValidatedField from './ValidatedField';
 import React, { useState, useEffect } from 'react';
@@ -194,14 +195,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
                         </button>
                       </td>
                       <td className="p-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(t)}
-                          className="p-1 rounded text-emerald-800 hover:bg-emerald-50"
-                          title="Editar"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
+                        <EditButton onClick={() => handleEdit(t)} label={'Editar tipo de préstamo: '+t.nombre} />
                       </td>
                     </tr>
                   ))

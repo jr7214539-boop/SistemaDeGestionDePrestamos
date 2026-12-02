@@ -13,11 +13,8 @@ const hashesMatch = (left, right) => {
   return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
 };
 const validatePassword = (password) => {
-  if (typeof password !== 'string' || password.length < 10) {
-    throw new Error('La contraseña debe tener al menos 10 caracteres.');
-  }
-  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
-    throw new Error('La contraseña debe incluir mayúsculas, minúsculas y números.');
+  if (typeof password !== 'string' || password.trim().length < 6) {
+    throw new Error('La contraseña debe tener al menos 6 caracteres.');
   }
 };
 const validateEmail = (email) => {

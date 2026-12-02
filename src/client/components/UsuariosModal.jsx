@@ -1,3 +1,4 @@
+import EditButton from './EditButton';
 import ValidatedForm from './ValidatedForm';
 import ValidatedField from './ValidatedField';
 import React, { useState, useEffect } from 'react';
@@ -156,11 +157,11 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 {editingId ? 'Nueva Contraseña (dejar en blanco para no cambiar)' : 'Contraseña *'}
               </label>
-              <ValidatedField rule="newPassword" minLength={10}
+              <ValidatedField rule="newPassword" minLength={6}
                 type="password"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder="10 caracteres, mayúsculas, minúsculas y números"
+                placeholder="Mínimo 6 caracteres"
                 className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-700"
                 {...(!editingId && { required: true })}
               />
@@ -214,7 +215,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                     <td className="py-2 px-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         u.rol === 'Administrador' ? 'bg-emerald-50 text-emerald-800' :
-                        u.rol === 'Oficial' ? 'bg-amber-50 text-amber-700' : 'bg-teal-50 text-teal-700'
+                        u.rol === 'Oficial' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
                       }`}>
                         {u.rol}
                       </span>
@@ -232,14 +233,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                       </button>
                     </td>
                     <td className="py-2 px-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(u)}
-                        className="p-1 rounded-md text-slate-400 hover:text-emerald-800 hover:bg-emerald-50 transition-all cursor-pointer"
-                        title="Editar"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
+                      <EditButton onClick={() => handleEdit(u)} label={'Editar usuario: '+u.nombre} />
                     </td>
                   </tr>
                 ))}

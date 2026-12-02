@@ -19,7 +19,7 @@ import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { ReciboModal } from '../components/ReciboModal';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 
-export const RenovacionView = ({ onNotify, onNavigate }) => {
+export const RenovacionView = ({ onNotify, onNavigate, initialClientId }) => {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [clientesLista, setClientesLista] = useState([]);
@@ -105,6 +105,12 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
     if (onNotify) onNotify(`Cliente ${cli.nombres} ${cli.apellidos} seleccionado.`, 'info');
   };
 
+  useEffect(() => {
+    if (!initialClientId) return;
+    let active = true;
+    api.getClienteById(initialClientId).then(res => { if(active) handleSelectClient(res.data); }).catch(error => onNotify?.(error.message,'error'));
+    return () => {active = false;};
+  }, [initialClientId]);
   // Toggle selección de préstamo a renovar (máximo 3)
   const handleToggleLoanSelection = (loanId) => {
     const current = selectedLoansMap[loanId] || { selected: false, base_saldo: 'capital_pendiente' };

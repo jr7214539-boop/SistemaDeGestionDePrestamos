@@ -1,3 +1,5 @@
+import RecordTable from '../components/RecordTable';
+import { Modal } from '../components/Modal';
 import ValidatedForm from '../components/ValidatedForm';
 import ValidatedField from '../components/ValidatedField';
 import React, { useState, useEffect, useRef } from 'react';
@@ -21,7 +23,18 @@ import { ReciboModal } from '../components/ReciboModal';
 import { displayDate } from '../../shared/displayDate.js';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 
-export const ReciboIngresosView = ({ onNotify }) => {
+export const ReciboIngresosView = ({ onNotify, initialLoanId }) => {
+  const [editorOpen,setEditorOpen] = useState(false);
+  const [receiptRows,setReceiptRows] = useState([]);
+  const [loadingRows,setLoadingRows] = useState(true);
+  const refreshRows = async () => {
+    setLoadingRows(true);
+    try {const res=await api.getRecibos({limit:500});setReceiptRows(res.data || []);}
+    catch(error){onNotify?.(error.message,'error');}
+    finally{setLoadingRows(false);}
+  };
+  useEffect(()=>{refreshRows();},[]);
+  const showReceipt = async row => {try {const res=await api.getReciboById(row.id);setReciboGenerado(res.data);setIsReciboModalOpen(true);} catch(error){onNotify?.(error.message,'error');}};
   const [prestamoSeleccionado, setPrestamoSeleccionado] = useState(null);
   const [isConsultModalOpen, setIsConsultModalOpen] = useState(false);
   const [prestamosLista, setPrestamosLista] = useState([]);
@@ -50,7 +63,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
     try {
       const res = await api.getPrestamoById(id);
       if (request !== detailRequest.current) return;
-      setPrestamoSeleccionado(res.data);
+      setPrestamoSeleccionado(res.data);setEditorOpen(true);
       // Auto sugerir monto según tipo
       if (tipoPago === 'normal') {
         const proxCuota = res.data.cuotas.find(c => c.estado !== 'Pagada');
@@ -65,6 +78,8 @@ export const ReciboIngresosView = ({ onNotify }) => {
       if (onNotify) onNotify(err.message, 'error');
     }
   };
+
+  useEffect(() => { if (initialLoanId) loadPrestamoDetalle(initialLoanId); }, [initialLoanId]);
 
   // Abrir Modal de Consulta de Préstamos
   const handleOpenConsultModal = async () => {
@@ -134,7 +149,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
 
       pendingPayment.current = null;
       if (onNotify) onNotify(`¡Pago aplicado exitosamente! Recibo #${res.data.numero}`, 'success');
-      setReciboGenerado(res.data);
+      setReciboGenerado(res.data);setEditorOpen(false);refreshRows();
       setIsReciboModalOpen(true);
       // Recargar detalle del préstamo actualizado
       loadPrestamoDetalle(prestamoSeleccionado.id);
@@ -153,7 +168,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
   };
 
   const consultColumns = [
-    { header: 'No. Préstamo', accessor: 'numero', className: 'font-mono text-xs font-bold text-indigo-700' },
+    { header: 'No. Préstamo', accessor: 'numero', className: 'font-mono text-xs font-bold text-emerald-700' },
     { 
       header: 'Cliente', 
       render: (p) => (
@@ -177,7 +192,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
       render: (p) => (
         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
           p.estado === 'Activo' ? 'bg-emerald-50 text-emerald-700' :
-          p.estado === 'Saldado' ? 'bg-teal-50 text-teal-700' : 'bg-purple-50 text-purple-700'
+          p.estado === 'Saldado' ? 'bg-emerald-50 text-emerald-700' : 'bg-emerald-50 text-emerald-700'
         }`}>
           {p.estado}
         </span>
@@ -187,6 +202,11 @@ export const ReciboIngresosView = ({ onNotify }) => {
 
   return (
     <div className="space-y-6">
+      <div className="nc-module-header bg-white p-5 rounded-2xl border border-slate-200 flex justify-between flex-wrap gap-3"><div><h2 className="text-xl font-bold">Cobranza</h2><p className="text-sm">Consulte los recibos o registre un nuevo cobro.</p></div><button className="nc-record-button" onClick={()=>{setPrestamoSeleccionado(null);setMontoRecibido('');setEditorOpen(true);}}>Nuevo cobro</button></div>
+      <RecordTable rows={receiptRows} loading={loadingRows} onRefresh={refreshRows} onOpen={showReceipt} placeholder="Buscar recibo, cliente o préstamo" columns={[
+        {header:'Recibo',accessor:'numero'},{header:'Fecha',render:r=>displayDate(r.fecha)},{header:'Cliente',accessor:'cliente_nombre_completo'},{header:'Préstamo',accessor:'prestamo_numero'},{header:'Monto',render:r=>formatMoneda(r.monto_recibido)},{header:'Método',accessor:'metodo_pago'},{header:'Acciones',render:r=><div className="flex gap-2"><button className="nc-record-button" onClick={()=>showReceipt(r)}>Ver recibo</button><button className="nc-record-button" onClick={()=>loadPrestamoDetalle(r.prestamo_id)}>Ver préstamo / cobrar</button></div>}
+      ]}/>
+      <Modal isOpen={editorOpen} onClose={()=>{if(!isApplyingPayment)setEditorOpen(false);}} title="Registrar cobro" maxWidth="max-w-6xl">
       {/* Header Bar */}
       <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
@@ -204,7 +224,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
         <button
           type="button"
           onClick={handleOpenConsultModal}
-          className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md shadow-indigo-600/20"
+          className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md shadow-emerald-600/20"
         >
           <Search className="w-4 h-4" />
           <span>{prestamoSeleccionado ? 'Cambiar Préstamo' : 'Seleccionar Préstamo (Modal)'}</span>
@@ -217,7 +237,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
               <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-lg text-indigo-700 font-mono">
+                <span className="font-extrabold text-lg text-emerald-700 font-mono">
                   #{prestamoSeleccionado.numero}
                 </span>
                 <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -271,7 +291,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
               onClick={() => setActiveTab('cobro')}
               className={`px-4 py-2 border-b-2 transition-all flex items-center space-x-1.5 ${
                 activeTab === 'cobro'
-                  ? 'border-emerald-700 text-indigo-700 font-bold'
+                  ? 'border-emerald-700 text-emerald-700 font-bold'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
@@ -283,7 +303,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
               onClick={() => setActiveTab('cuotas')}
               className={`px-4 py-2 border-b-2 transition-all flex items-center space-x-1.5 ${
                 activeTab === 'cuotas'
-                  ? 'border-emerald-700 text-indigo-700 font-bold'
+                  ? 'border-emerald-700 text-emerald-700 font-bold'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
@@ -295,7 +315,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
               onClick={() => setActiveTab('historial')}
               className={`px-4 py-2 border-b-2 transition-all flex items-center space-x-1.5 ${
                 activeTab === 'historial'
-                  ? 'border-emerald-700 text-indigo-700 font-bold'
+                  ? 'border-emerald-700 text-emerald-700 font-bold'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
@@ -381,7 +401,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                         value="reducir_cuota"
                         checked={modalidadAbono === 'reducir_cuota'}
                         onChange={(e) => setModalidadAbono(e.target.value)}
-                        className="text-indigo-600 focus:ring-indigo-500"
+                        className="text-emerald-600 focus:ring-emerald-500"
                       />
                       <span>(Recomendado) Reducir valor de la cuota (mantiene cantidad de cuotas restantes)</span>
                     </label>
@@ -392,7 +412,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                         value="reducir_plazo"
                         checked={modalidadAbono === 'reducir_plazo'}
                         onChange={(e) => setModalidadAbono(e.target.value)}
-                        className="text-indigo-600 focus:ring-indigo-500"
+                        className="text-emerald-600 focus:ring-emerald-500"
                       />
                       <span>Reducir plazo (mantiene el valor de la cuota y reduce cantidad de pagos)</span>
                     </label>
@@ -432,7 +452,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                   <ValidatedField rule="select" as="select"
                     value={metodoPago}
                     onChange={(e) => setMetodoPago(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                   >
                     <option value="Efectivo">Efectivo</option>
                     <option value="Transferencia">Transferencia Bancaria</option>
@@ -448,7 +468,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                     value={detallesPago}
                     onChange={(e) => setDetallesPago(e.target.value)}
                     placeholder="Ej. Depósito Banco BHD #12345"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                   />
                 </div>
               </div>
@@ -532,7 +552,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                   {prestamoSeleccionado.recibos && prestamoSeleccionado.recibos.length > 0 ? (
                     prestamoSeleccionado.recibos.map((r) => (
                       <tr key={r.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">#{r.numero}</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-emerald-700">#{r.numero}</td>
                         <td className="py-2.5 px-3 text-slate-600">{displayDate(r.fecha)}</td>
                         <td className="py-2.5 px-3">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 uppercase">
@@ -550,7 +570,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
                                 setIsReciboModalOpen(true);
                               });
                             }}
-                            className="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-semibold"
+                            className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-semibold"
                           >
                             Ver Recibo
                           </button>
@@ -571,7 +591,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
         </div>
       ) : (
         <div className="nc-empty-selection bg-white p-12 rounded-2xl text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
             <Search className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-slate-900">Seleccione un préstamo para cobrar</h3>
@@ -581,7 +601,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
           <button
             type="button"
             onClick={handleOpenConsultModal}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl inline-flex items-center space-x-1.5 shadow-sm"
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl inline-flex items-center space-x-1.5 shadow-sm"
           >
             <Search className="w-4 h-4" />
             <span>Abrir Modal de Consulta</span>
@@ -589,6 +609,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
         </div>
       )}
 
+      </Modal>
       {/* Modal de Consulta de Préstamos */}
       <ModalDeConsulta
         isOpen={isConsultModalOpen}

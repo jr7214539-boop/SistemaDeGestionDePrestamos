@@ -7751,3 +7751,35 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
 
 .app-shell.theme-dark .nc-profile-modal .nc-profile-modal-content button.nc-photo-picker,
 .app-shell.theme-dark .nc-profile-modal .nc-profile-modal-content button.nc-photo-picker:is(:hover,:focus-visible) { background:#fff !important; color:#173e2c !important; }
+
+/* Listados principales y acciones de registros. */
+.nc-record-button { border:1px solid #28745c; background:#17674e; color:white; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.nc-record-button:hover { background:#10543e; }
+.nc-record-button:disabled { opacity:.45; cursor:default; }
+.nc-records tbody tr:hover { background:rgba(121,216,107,.08); }
+.theme-dark .nc-records { background:#152b27; color:#f3f7f5; border-color:#345048; }
+.theme-dark .nc-records input,.theme-dark .nc-records select { background:#19352d; color:#f3f7f5; border-color:#456459; }
+.theme-dark .nc-records td,.theme-dark .nc-records th { border-color:#345048; }
+@media (min-width:768px) and (max-width:1250px) { .floating-navbar nav button {padding-left:7px;padding-right:7px;} }
+
+/* Paleta común también para los modales que se montan fuera de app-shell. */
+:is(.nc-modal-root,.nc-profile-modal) {
+  --tw-ring-color:rgba(23,103,78,.25);
+  --color-slate-50:#fafafa; --color-slate-100:#f5f5f5;
+  --color-slate-200:#e5e5e5; --color-slate-300:#d4d4d4;
+  --color-slate-400:#a3a3a3; --color-slate-500:#737373;
+  --color-slate-600:#525252; --color-slate-700:#404040;
+  --color-slate-800:#262626; --color-slate-900:#171717; --color-slate-950:#0a0a0a;
+}
+:is(.nc-modal-root,.nc-profile-modal) input:is([type="checkbox"],[type="radio"]) { accent-color:#17674e; }
+:is(.nc-modal-root,.nc-profile-modal) :is(input,select,textarea):focus-visible { outline-color:#278561; --tw-ring-color:rgba(23,103,78,.25); }
+:is(.nc-modal-root,.nc-profile-modal) button:is(.bg-emerald-600,.bg-emerald-700) { background-color:#17674e; color:#fff; }
+:is(.nc-modal-root,.nc-profile-modal) button:is(.bg-emerald-600,.bg-emerald-700):not(:disabled):hover { background-color:#10543e; }
+
+/* Una única acción visual para editar registros en todos los listados. */
+.nc-edit-button { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:6px; border:0; border-radius:6px; color:#17674e; background:transparent; cursor:pointer; flex-shrink:0; }
+.nc-edit-button:not(:disabled):hover { color:#10543e; background:#e8f2ed; }
+.nc-edit-button:focus-visible { outline:2px solid #278561; outline-offset:2px; }
+.nc-edit-button:disabled { opacity:.45; cursor:default; }
+.sgp-theme-dark .nc-edit-button { color:#8bdfb5; }
+.sgp-theme-dark .nc-edit-button:not(:disabled):hover { color:#b6f0cf; background:#1b3c2d; }
