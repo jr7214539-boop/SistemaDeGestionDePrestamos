@@ -1,22 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { 
   DollarSign, 
   Search, 
   Receipt, 
   CreditCard, 
   AlertTriangle, 
-  Clock, 
-  CheckCircle2, 
   History, 
-  ArrowRight,
-  TrendingDown,
-  Percent,
   Check
 } from 'lucide-react';
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { ReciboModal } from '../components/ReciboModal';
+import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
+import { notifyQueryResult } from '../utils/feedback';
 
 export const ReciboIngresosView = ({ onNotify }) => {
   const [prestamoSeleccionado, setPrestamoSeleccionado] = useState(null);
@@ -34,6 +31,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
   const [detallesPago, setDetallesPago] = useState('');
   const [modalidadAbono, setModalidadAbono] = useState('reducir_cuota'); // 'reducir_cuota' o 'reducir_plazo'
   const [isApplyingPayment, setIsApplyingPayment] = useState(false);
+  const [isConfirmPaymentOpen, setIsConfirmPaymentOpen] = useState(false);
 
   // Modal de Recibo generado
   const [reciboGenerado, setReciboGenerado] = useState(null);
@@ -53,8 +51,10 @@ export const ReciboIngresosView = ({ onNotify }) => {
       } else if (tipoPago === 'solo_mora') {
         setMontoRecibido((res.data.mora_pendiente || 0).toFixed(2));
       }
+      return res.data;
     } catch (err) {
       if (onNotify) onNotify(err.message, 'error');
+      return null;
     }
   };
 
@@ -63,18 +63,20 @@ export const ReciboIngresosView = ({ onNotify }) => {
     setIsConsultLoading(true);
     setIsConsultModalOpen(true);
     try {
-      const res = await api.getPrestamos();
-      setPrestamosLista(res.data || []);
-    } catch (err) {
+      const res = await api.getPrestamos({ estado: 'Activo' });
+      const prestamos = res.data || [];
+      setPrestamosLista(prestamos);
+      notifyQueryResult(onNotify, 'préstamos registrados', prestamos.length);
+    } catch {
       if (onNotify) onNotify('Error cargando lista de préstamos.', 'error');
     } finally {
       setIsConsultLoading(false);
     }
   };
 
-  const handleSelectPrestamo = (p) => {
-    loadPrestamoDetalle(p.id);
-    if (onNotify) onNotify(`Préstamo #${p.numero} cargado.`, 'info');
+  const handleSelectPrestamo = async (p) => {
+    const detalle = await loadPrestamoDetalle(p.id);
+    if (detalle && onNotify) onNotify(`Préstamo #${p.numero} consultado y cargado.`, 'query');
   };
 
   // Cambiar tipo de pago ajusta la sugerencia de monto
@@ -95,8 +97,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
     }
   };
 
-  // Aplicar Pago
-  const handleSubmitPago = async (e) => {
+  const handleSubmitPago = (e) => {
     e.preventDefault();
     if (!prestamoSeleccionado) {
       if (onNotify) onNotify('Seleccione un préstamo primero.', 'error');
@@ -107,6 +108,14 @@ export const ReciboIngresosView = ({ onNotify }) => {
       if (onNotify) onNotify('Ingrese un monto válido mayor a 0.', 'error');
       return;
     }
+
+    setIsConfirmPaymentOpen(true);
+  };
+
+  // Aplicar Pago
+  const handleConfirmarPago = async () => {
+    const monto = Number(montoRecibido);
+    setIsConfirmPaymentOpen(false);
 
     setIsApplyingPayment(true);
     try {
@@ -139,7 +148,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
   };
 
   const consultColumns = [
-    { header: 'No. Préstamo', accessor: 'numero', className: 'font-mono text-xs font-bold text-indigo-700' },
+    { header: 'No. Préstamo', accessor: 'numero', className: 'font-mono text-xs font-bold text-indigo-700 whitespace-nowrap' },
     { 
       header: 'Cliente', 
       render: (p) => (
@@ -151,11 +160,11 @@ export const ReciboIngresosView = ({ onNotify }) => {
     },
     { 
       header: 'Monto Original', 
-      render: (p) => <span className="font-mono text-xs">{formatMoneda(p.monto)}</span> 
+      render: (p) => <span className="font-mono text-xs whitespace-nowrap">{formatMoneda(p.monto)}</span>
     },
     { 
       header: 'Capital Pendiente', 
-      render: (p) => <span className="font-mono text-xs font-bold text-slate-900">{formatMoneda(p.capital_pendiente)}</span> 
+      render: (p) => <span className="font-mono text-xs font-bold text-slate-900 whitespace-nowrap">{formatMoneda(p.capital_pendiente)}</span>
     },
     { header: 'Tipo', accessor: 'tipo_prestamo_nombre', className: 'text-xs text-slate-600' },
     { 
@@ -292,7 +301,7 @@ export const ReciboIngresosView = ({ onNotify }) => {
 
           {/* TAB 1: COBRO */}
           {activeTab === 'cobro' && (
-            <form onSubmit={handleSubmitPago} className="space-y-6 pt-2">
+            <form onSubmit={handleSubmitPago} noValidate className="space-y-6 pt-2">
               {/* Selector de los 3 tipos de pago */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
@@ -593,6 +602,22 @@ export const ReciboIngresosView = ({ onNotify }) => {
         onClose={() => setIsReciboModalOpen(false)}
         recibo={reciboGenerado}
         onNotify={onNotify}
+      />
+
+      <ConfirmActionModal
+        isOpen={isConfirmPaymentOpen}
+        onClose={() => setIsConfirmPaymentOpen(false)}
+        onConfirm={handleConfirmarPago}
+        title="Confirmar aplicación del pago"
+        description="El pago se distribuirá según la modalidad seleccionada y generará un recibo oficial."
+        details={[
+          { label: 'Préstamo', value: prestamoSeleccionado ? `#${prestamoSeleccionado.numero}` : '—' },
+          { label: 'Tipo de pago', value: tipoPago === 'normal' ? 'Pago normal' : tipoPago === 'abono_capital' ? 'Abono a capital' : 'Gestión de mora' },
+          { label: 'Monto recibido', value: formatMoneda(montoRecibido) },
+          { label: 'Método', value: metodoPago }
+        ]}
+        confirmLabel="Aplicar pago"
+        isProcessing={isApplyingPayment}
       />
     </div>
   );

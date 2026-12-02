@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from './Modal';
-import { Users, Plus, ShieldCheck, Check, Edit2, RotateCcw } from 'lucide-react';
+import { Edit2, RotateCcw } from 'lucide-react';
 import { api } from '../services/api';
 import { sanitizePersonName, sanitizeUsername } from '../utils/inputValidation';
 
@@ -19,7 +19,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
 
   const [formData, setFormData] = useState(initialForm);
 
-  const loadUsuarios = async () => {
+  const loadUsuarios = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await api.getUsuarios();
@@ -29,15 +29,21 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
     } finally {
       setIsLoading(false);
     }
+  }, [onNotify]);
+
+  const handleClose = () => {
+    setEditingId(null);
+    setFormData(initialForm);
+    onClose();
   };
 
   useEffect(() => {
     if (isOpen) {
+      // Carga asíncrona necesaria al abrir la gestión de usuarios.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       loadUsuarios();
-      setEditingId(null);
-      setFormData(initialForm);
     }
-  }, [isOpen]);
+  }, [isOpen, loadUsuarios]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -90,7 +96,7 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Gestión de Usuarios y Permisos (RBAC)" maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Gestión de Usuarios y Permisos (RBAC)" maxWidth="max-w-3xl">
       <div className="space-y-6">
         {/* Formulario */}
         <form onSubmit={handleSubmit} className="nc-user-form p-4 rounded-xl bg-[#f5f3ed] border border-[#dfe2dc] space-y-4">
@@ -205,7 +211,9 @@ export const UsuariosModal = ({ isOpen, onClose, onNotify }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {usuarios.map(u => (
+                {isLoading ? (
+                  <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-500">Cargando usuarios…</td></tr>
+                ) : usuarios.map(u => (
                   <tr key={u.id} className="hover:bg-slate-50">
                     <td className="py-2 px-3 font-mono font-bold text-slate-900">{u.usuario}</td>
                     <td className="py-2 px-3 text-slate-700">{u.nombre}</td>

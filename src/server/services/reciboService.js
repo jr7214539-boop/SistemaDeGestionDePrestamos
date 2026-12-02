@@ -1,5 +1,7 @@
 import { db, runInTransaction } from '../db/database.js';
 import { prestamoService } from './prestamoService.js';
+import { cajaService } from './cajaService.js';
+import { obtenerFechaSantoDomingo } from '../../shared/fechas.js';
 import { 
   calcularTasaPeriodo, 
   calcularSiguienteFecha, 
@@ -57,6 +59,8 @@ export const reciboService = {
         if (existingReceipt) return this.getReciboById(existingReceipt.id);
       }
 
+      await cajaService.asegurarCajaAbierta(obtenerFechaSantoDomingo(), usuario);
+
       const monto = Number(monto_recibido);
       if (!monto || monto <= 0) {
         throw new Error('El monto a pagar debe ser mayor a 0.');
@@ -77,8 +81,10 @@ export const reciboService = {
         throw new Error(`El préstamo no está activo (Estado actual: ${prestamo.estado}).`);
       }
 
-      const fechaOperacion = fecha ? new Date(fecha).toISOString() : new Date().toISOString();
-      const hoyStr = fechaOperacion.split('T')[0];
+      const esFechaCalendario = typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fecha);
+      const hoyStr = fecha
+        ? (esFechaCalendario ? fecha : obtenerFechaSantoDomingo(new Date(fecha)))
+        : obtenerFechaSantoDomingo();
       const numeroRecibo = await this.generarSiguienteNumero();
 
       let totalMoraAplicada = 0;
@@ -109,7 +115,7 @@ export const reciboService = {
           return acc + pendSeguro + pendMora + pendGasto + pendInteres + pendCapital;
         }, 0);
 
-        if (monto > Number(deudaTotalPrestamo.toFixed(2)) + 0.05) {
+        if (monto > Number(deudaTotalPrestamo.toFixed(2)) + 0.005) {
           throw new Error(`El monto recibido ($${monto.toLocaleString()}) supera la deuda total pendiente del préstamo ($${Number(deudaTotalPrestamo.toFixed(2)).toLocaleString()}).`);
         }
 
@@ -221,7 +227,8 @@ export const reciboService = {
 
           // Regla Saldo Fijo: Si la cuota quedó Pagada y era la última generada pero no el fin del plazo
           if (prestamo.tipo_amortizacion_codigo === 'fijo' && nuevoEstado === 'Pagada' && cuota.numero_cuota < prestamo.plazo) {
-            await this._generarSiguienteCuotaSaldoFijo(prestamo, cuota, usuario);
+            const capitalTrasPago = Number((prestamo.capital_pendiente - totalCapitalAplicado).toFixed(2));
+            await this._generarSiguienteCuotaSaldoFijo(prestamo, cuota, usuario, capitalTrasPago);
           }
         }
       }
@@ -230,8 +237,19 @@ export const reciboService = {
       // CASO 2: GESTIÓN DE MORA (Solo afecta mora acumulada)
       // -----------------------------------------------------------
       else if (tipo_pago === 'solo_mora') {
-        let montoRestante = monto;
         const cuotasConMora = prestamo.cuotas.filter(c => c.mora_pendiente > 0 || c.fecha_pago < hoyStr);
+        const moraTotalPendiente = Number(cuotasConMora.reduce((total, cuota) => {
+          const moraCuota = fecha
+            ? calcularMoraCuota(cuota, prestamo.tipo_mora, prestamo.valor_mora, hoyStr)
+            : (cuota.mora_acumulada || calcularMoraCuota(cuota, prestamo.tipo_mora, prestamo.valor_mora, hoyStr));
+          return total + Math.max(0, moraCuota - (cuota.mora_pagada || 0));
+        }, 0).toFixed(2));
+
+        if (monto > moraTotalPendiente + 0.005) {
+          throw new Error(`El monto supera la mora pendiente (${moraTotalPendiente.toLocaleString('es-DO', { minimumFractionDigits: 2 })}).`);
+        }
+
+        let montoRestante = monto;
 
         for (const cuota of cuotasConMora) {
           if (montoRestante <= 0) break;
@@ -346,7 +364,7 @@ export const reciboService = {
       const resRecibo = await insertRecibo.run(
         numeroRecibo,
         prestamo.id,
-        fechaOperacion,
+        hoyStr,
         tipo_pago,
         montoRealCobrado,
         totalMoraAplicada,
@@ -393,7 +411,7 @@ export const reciboService = {
   /**
    * Genera la siguiente cuota para saldo fijo
    */
-  async _generarSiguienteCuotaSaldoFijo(prestamo, cuotaAnterior, usuario = 'admin') {
+  async _generarSiguienteCuotaSaldoFijo(prestamo, cuotaAnterior, usuario = 'admin', capitalPendiente = prestamo.capital_pendiente) {
     const siguienteNum = cuotaAnterior.numero_cuota + 1;
     if (siguienteNum > prestamo.plazo) return;
 
@@ -411,12 +429,26 @@ export const reciboService = {
     );
 
     const i = calcularTasaPeriodo(prestamo.tasa, dias);
-    const capitalPorCuota = Number((prestamo.monto / prestamo.plazo).toFixed(2));
-    const interes = Number((prestamo.capital_pendiente * i).toFixed(2));
-    const seguro = prestamo.seguro_tipo === 'repartido' ? Number((prestamo.seguro_monto / prestamo.plazo).toFixed(2)) : prestamo.seguro_monto;
-    const gasto = prestamo.gasto_cierre_financiado ? Number((prestamo.gasto_cierre / prestamo.plazo).toFixed(2)) : 0;
+    const capitalPendienteActual = Math.max(0, Number(Number(capitalPendiente).toFixed(2)));
+    const capitalRegular = Number((prestamo.monto / prestamo.plazo).toFixed(2));
+    const capitalPorCuota = siguienteNum === prestamo.plazo
+      ? capitalPendienteActual
+      : Math.min(capitalRegular, capitalPendienteActual);
+    const interes = Number((capitalPendienteActual * i).toFixed(2));
+    const seguroBase = prestamo.seguro_tipo === 'repartido'
+      ? Number((prestamo.seguro_monto / prestamo.plazo).toFixed(2))
+      : prestamo.seguro_monto;
+    const seguro = prestamo.seguro_tipo === 'repartido' && siguienteNum === prestamo.plazo
+      ? Number((prestamo.seguro_monto - seguroBase * (prestamo.plazo - 1)).toFixed(2))
+      : seguroBase;
+    const gastoBase = prestamo.gasto_cierre_financiado
+      ? Number((prestamo.gasto_cierre / prestamo.plazo).toFixed(2))
+      : 0;
+    const gasto = prestamo.gasto_cierre_financiado && siguienteNum === prestamo.plazo
+      ? Number((prestamo.gasto_cierre - gastoBase * (prestamo.plazo - 1)).toFixed(2))
+      : gastoBase;
     const valorCuota = Number((capitalPorCuota + interes + seguro + gasto).toFixed(2));
-    const balance = Math.max(0, Number((prestamo.capital_pendiente - capitalPorCuota).toFixed(2)));
+    const balance = Math.max(0, Number((capitalPendienteActual - capitalPorCuota).toFixed(2)));
 
     await db.prepare(`
       INSERT INTO prestamos_cuotas (

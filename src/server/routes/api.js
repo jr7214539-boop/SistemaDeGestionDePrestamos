@@ -35,15 +35,19 @@ const internalError = (res, error) => {
 
 // Middleware de extracción de token Bearer
 router.use(async (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    const user = await authService.verifyToken(token);
-    if (user) {
-      req.user = user;
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      const user = await authService.verifyToken(token);
+      if (user) {
+        req.user = user;
+      }
     }
+    return next();
+  } catch (error) {
+    return internalError(res, error);
   }
-  next();
 });
 
 // Middleware: Requerir autenticación
@@ -91,7 +95,10 @@ router.post('/auth/login', loginLimiter, async (req, res) => {
     const result = await authService.login(usuario, password);
     res.json({ success: true, data: result, message: `Bienvenido(a), ${result.user.nombre}.` });
   } catch (error) {
-    res.status(401).json({ success: false, error: error.message });
+    if (['Debe ingresar usuario y contraseña.', 'Credenciales incorrectas o usuario inactivo.'].includes(error.message)) {
+      return res.status(401).json({ success: false, error: error.message });
+    }
+    return internalError(res, error);
   }
 });
 
@@ -134,11 +141,15 @@ router.put('/auth/perfil', requireAuth, async (req, res) => {
 });
 
 router.post('/auth/logout', requireAuth, async (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    await authService.logout(authHeader.substring(7));
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      await authService.logout(authHeader.substring(7));
+    }
+    return res.json({ success: true, message: 'Sesión cerrada exitosamente.' });
+  } catch (error) {
+    return internalError(res, error);
   }
-  res.json({ success: true, message: 'Sesión cerrada exitosamente.' });
 });
 
 router.get('/usuarios', requireRole('Administrador'), async (req, res) => {
@@ -183,10 +194,29 @@ router.put('/usuarios/:id/estado', requireRole('Administrador'), async (req, res
 router.get('/caja/arqueo', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
     const { fecha, usuario } = req.query;
-    const data = await cajaService.getArqueo({ fecha, usuario });
+    const data = await cajaService.getArqueo({ fecha, usuario, usuarioActivo: req.user.usuario });
     res.json({ success: true, data });
   } catch (error) {
     return internalError(res, error);
+  }
+});
+
+router.get('/caja/cierres/:fecha', requireRole('Administrador', 'Cajero'), async (req, res) => {
+  try {
+    const cierre = await cajaService.getCierre({ fecha: req.params.fecha, usuario: req.user.usuario });
+    res.json({ success: true, data: cierre });
+  } catch (error) {
+    return internalError(res, error);
+  }
+});
+
+router.post('/caja/cierres', requireRole('Administrador', 'Cajero'), async (req, res) => {
+  try {
+    const cierre = await cajaService.cerrarCaja(req.body, getUsuarioActivo(req));
+    res.status(201).json({ success: true, data: cierre, message: 'Cierre de caja guardado correctamente.' });
+  } catch (error) {
+    const status = /ya fue cerrada/i.test(error.message) ? 409 : 400;
+    res.status(status).json({ success: false, error: error.message });
   }
 });
 
@@ -581,8 +611,10 @@ router.get('/recibos/:id', requireRole('Administrador', 'Cajero'), async (req, r
 router.post('/recibos', requireRole('Administrador', 'Cajero'), async (req, res) => {
   try {
     const idempotencyKey = req.get('Idempotency-Key') || req.body?.idempotency_key || null;
+    const datosPago = { ...(req.body || {}) };
+    delete datosPago.fecha;
     const recibo = await reciboService.aplicarPago(
-      { ...req.body, idempotency_key: idempotencyKey },
+      { ...datosPago, idempotency_key: idempotencyKey },
       getUsuarioActivo(req)
     );
     res.json({ success: true, data: recibo, message: 'Pago aplicado exitosamente.' });

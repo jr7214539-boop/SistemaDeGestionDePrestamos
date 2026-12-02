@@ -6,8 +6,9 @@ import { reciboService } from '../src/server/services/reciboService.js';
 import { renovacionService } from '../src/server/services/renovacionService.js';
 import { authService } from '../src/server/services/authService.js';
 import { cajaService } from '../src/server/services/cajaService.js';
-import { calcularTasaPeriodo, calcularSiguienteFecha, generarTablaAmortizacion } from '../src/server/utils/calculations.js';
-import { validarDocumento, formatCedula, formatRNC } from '../src/server/utils/validators.js';
+import { calcularSiguienteFecha, generarTablaAmortizacion } from '../src/server/utils/calculations.js';
+import { validarDocumento } from '../src/server/utils/validators.js';
+import { obtenerFechaSantoDomingo } from '../src/shared/fechas.js';
 import request from 'supertest';
 
 console.log('================================================================');
@@ -28,6 +29,11 @@ function assert(condition, message) {
   }
 }
 
+assert(
+  obtenerFechaSantoDomingo(new Date('2026-11-28T03:30:00.000Z')) === '2026-11-27',
+  'La fecha de cobranza usa el día local de Santo Domingo cerca de medianoche UTC'
+);
+
 // Inicializar BD limpia
 await initDatabase(true);
 
@@ -38,7 +44,7 @@ console.log('--- FASE 1: ARQUITECTURA BASE Y MODELO RELACIONAL ---');
     'tipos_documento', 'nacionalidades', 'tipos_prestamo', 'tipos_plazo', 'tipos_amortizacion',
     'clientes', 'clientes_telefonos', 'clientes_garantes', 'clientes_familiares', 'clientes_laborales',
     'clientes_referencias', 'prestamos', 'prestamos_cuotas', 'recibos_ingreso', 'recibos_ingreso_detalle',
-    'renovaciones', 'renovaciones_detalle'
+    'renovaciones', 'renovaciones_detalle', 'cierres_caja', 'cierres_caja_denominaciones'
   ];
   for (const t of requiredTables) {
     assert(tables.includes(t), `Tabla relacional presente: ${t}`);
@@ -113,7 +119,7 @@ console.log('\n--- FASE 2: MÓDULO 1 (CLIENTES Y GARANTES) Y MÓDULO AUXILIAR --
   let errorGeolocalizacion = false;
   try {
     await clienteService.save({ latitud: 91, longitud: -70 });
-  } catch (err) {
+  } catch {
     errorGeolocalizacion = true;
   }
   assert(errorGeolocalizacion, 'Validación del servidor rechaza coordenadas fuera de rango');
@@ -146,7 +152,7 @@ console.log('\n--- FASE 2: MÓDULO 1 (CLIENTES Y GARANTES) Y MÓDULO AUXILIAR --
         apellidos: 'Test'
       }
     });
-  } catch (err) {
+  } catch {
     errorPropioGarante = true;
   }
   assert(errorPropioGarante === true, 'Restricción: Valida y rechaza que el cliente sea su propio garante');
@@ -241,7 +247,7 @@ console.log('\n--- FASE 3: MÓDULO 2 (APERTURA DE PRÉSTAMOS Y MOTOR DE AMORTIZA
       fecha_apertura: '2026-08-01',
       fecha_primer_pago: '2026-09-01'
     });
-  } catch (err) {
+  } catch {
     errorLimite = true;
   }
   assert(errorLimite === true, 'Validación de capacidad: Rechaza aperturar si supera el límite de crédito disponible');
@@ -333,7 +339,7 @@ console.log('\n--- FASE 4: MÓDULO 3 (RECIBOS DE INGRESO Y COBRANZA) ---');
       tipo_pago: 'abono_capital',
       monto_recibido: 5000
     });
-  } catch (err) {
+  } catch {
     errorAbonoConMora = true;
   }
   assert(errorAbonoConMora === true, 'Restricción: Bloquea abono a capital cuando existen cuotas con mora vencida');
@@ -465,7 +471,7 @@ console.log('\n--- FASE 6: AUTENTICACIÓN, CONTROL DE ROLES (RBAC) Y CAJA ---');
   let errorLogin = false;
   try {
     await authService.login('admin', 'clave_falsa_999');
-  } catch (e) {
+  } catch {
     errorLogin = true;
   }
   assert(errorLogin === true, 'Seguridad: Rechazo de inicio de sesión con contraseña inválida');
@@ -487,6 +493,11 @@ console.log('\n--- FASE 6: AUTENTICACIÓN, CONTROL DE ROLES (RBAC) Y CAJA ---');
 console.log('\n--- FASE 7: ENDURECIMIENTO DE PRODUCCIÓN Y CONCURRENCIA ---');
 {
   const { app } = await import('../src/server/index.js');
+  const rutaInexistente = await request(app).get('/api/ruta-inexistente');
+  assert(
+    rutaInexistente.status === 404 && rutaInexistente.body.error === 'Ruta de API no encontrada.',
+    'API: una ruta inexistente responde 404 JSON en vez de dejar la petición pendiente'
+  );
   const migration = await db.prepare("SELECT nombre FROM schema_migrations WHERE nombre = '001_production_hardening.sql'").get();
   assert(Boolean(migration), 'Migración versionada de endurecimiento aplicada');
 
@@ -502,7 +513,7 @@ console.log('\n--- FASE 7: ENDURECIMIENTO DE PRODUCCIÓN Y CONCURRENCIA ---');
   let weakPasswordRejected = false;
   try {
     await authService.create({ nombre: 'Usuario Débil', usuario: 'debil', password: '123456', rol: 'Cajero' });
-  } catch (error) {
+  } catch {
     weakPasswordRejected = true;
   }
   assert(weakPasswordRejected, 'Seguridad: rechaza contraseñas débiles al crear usuarios');
@@ -581,6 +592,30 @@ console.log('\n--- FASE 7: ENDURECIMIENTO DE PRODUCCIÓN Y CONCURRENCIA ---');
     'Concurrencia: solo un abono puede consumir el mismo capital disponible');
   const loanAfterConcurrency = await prestamoService.getById(loan.id);
   assert(loanAfterConcurrency.capital_pendiente >= 0, 'Concurrencia: el capital nunca queda negativo');
+
+  const cierreResponse = await request(app)
+    .post('/api/caja/cierres')
+    .set('Authorization', `Bearer ${cajeroSession.token}`)
+    .send({ fecha: obtenerFechaSantoDomingo(), denominaciones: {}, observaciones: '' });
+  assert(cierreResponse.status === 201 && cierreResponse.body.data.estado === 'Cerrado',
+    'Caja: guarda un cierre diario con estado y usuario auditor');
+  const detalleCierre = await request(app)
+    .get(`/api/caja/cierres/${obtenerFechaSantoDomingo()}`)
+    .set('Authorization', `Bearer ${cajeroSession.token}`);
+  assert(detalleCierre.status === 200 && detalleCierre.body.data.cantidad_recibos === 0,
+    'Caja: recupera el cierre persistido y el conteo por denominación');
+  const cierreDuplicado = await request(app)
+    .post('/api/caja/cierres')
+    .set('Authorization', `Bearer ${cajeroSession.token}`)
+    .send({ fecha: obtenerFechaSantoDomingo(), denominaciones: {} });
+  assert(cierreDuplicado.status === 409, 'Caja: impide duplicar un cierre para cajero y fecha');
+  let reciboTrasCierreRechazado = false;
+  try {
+    await reciboService.aplicarPago({ prestamo_id: loan.id, tipo_pago: 'normal', monto_recibido: 1 }, 'cajero');
+  } catch (error) {
+    reciboTrasCierreRechazado = /ya fue cerrada/i.test(error.message);
+  }
+  assert(reciboTrasCierreRechazado, 'Caja: bloquea nuevos recibos después del cierre diario');
 }
 
 console.log('\n================================================================');

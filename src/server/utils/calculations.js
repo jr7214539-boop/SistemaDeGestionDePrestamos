@@ -1,3 +1,5 @@
+import { calcularFechaPrimerPagoDefecto as obtenerFechaPrimerPago, calcularSiguienteFecha as obtenerSiguienteFecha } from '../../shared/fechas.js';
+
 /**
  * Lógica matemática y financiera para amortizaciones, cuotas y fechas
  */
@@ -17,37 +19,14 @@ export function calcularTasaPeriodo(tasaMensualPorc, diasPeriodo) {
  * Calcula la siguiente fecha de pago respetando exclusión de fines de semana para préstamos diarios
  */
 export function calcularSiguienteFecha(fechaBaseStr, codigoPlazo, diasPeriodo, incluyeSabado = false, incluyeDomingo = false) {
-  const fecha = new Date(fechaBaseStr + 'T12:00:00'); // Mediodía para evitar desfaces de zona horaria
-
-  if (codigoPlazo === 'diario') {
-    let fechaValida = false;
-    while (!fechaValida) {
-      fecha.setDate(fecha.getDate() + 1);
-      const diaSemana = fecha.getDay(); // 0: Domingo, 6: Sábado
-      const esSabadoExcluido = diaSemana === 6 && !incluyeSabado;
-      const esDomingoExcluido = diaSemana === 0 && !incluyeDomingo;
-      fechaValida = !esSabadoExcluido && !esDomingoExcluido;
-    }
-  } else if (codigoPlazo === 'mensual') {
-    // Incremento de mes manteniendo día aproximado
-    const diaOriginal = fecha.getDate();
-    fecha.setMonth(fecha.getMonth() + 1);
-    // Ajuste de fin de mes si pasa de 31 a 28/30
-    if (fecha.getDate() < diaOriginal) {
-      fecha.setDate(0);
-    }
-  } else {
-    fecha.setDate(fecha.getDate() + diasPeriodo);
-  }
-
-  return fecha.toISOString().split('T')[0];
+  return obtenerSiguienteFecha(fechaBaseStr, codigoPlazo, diasPeriodo, incluyeSabado, incluyeDomingo);
 }
 
 /**
  * Calcula la fecha por defecto del primer pago a partir de la fecha de apertura
  */
 export function calcularFechaPrimerPagoDefecto(fechaAperturaStr, codigoPlazo, diasPeriodo, incluyeSabado = false, incluyeDomingo = false) {
-  return calcularSiguienteFecha(fechaAperturaStr, codigoPlazo, diasPeriodo, incluyeSabado, incluyeDomingo);
+  return obtenerFechaPrimerPago(fechaAperturaStr, codigoPlazo, diasPeriodo, incluyeSabado, incluyeDomingo);
 }
 
 /**

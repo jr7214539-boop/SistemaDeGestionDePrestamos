@@ -1,24 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Calculator,
   Search,
   Plus,
   Save,
-  RotateCcw,
-  CheckCircle2,
-  AlertCircle,
-  Calendar,
-  DollarSign,
-  CreditCard,
-  Layers,
-  ArrowRight
+  RotateCcw
 } from 'lucide-react';
 import { api } from '../services/api';
+import { calcularFechaPrimerPagoDefecto, obtenerFechaSantoDomingo } from '../../shared/fechas.js';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
 import { TiposPrestamoModal } from '../components/TiposPrestamoModal';
+import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
+import { notifyQueryResult } from '../utils/feedback';
 
-export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) => {
+export const AperturaPrestamosView = ({ onNotify, onOpenContrato }) => {
   const [catalogos, setCatalogos] = useState({
     tiposPrestamo: [],
     tiposPlazo: [],
@@ -33,6 +29,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
 
   const [isCalculating, setIsCalculating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [proyeccion, setProyeccion] = useState(null);
 
   // Form State
@@ -51,14 +48,14 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
     seguro_monto: 600,
     gasto_cierre: 1000,
     gasto_cierre_financiado: false,
-    fecha_apertura: new Date().toISOString().split('T')[0],
+    fecha_apertura: obtenerFechaSantoDomingo(),
     fecha_primer_pago: ''
   };
 
   const [formData, setFormData] = useState(initialParams);
 
   // Cargar catálogos
-  const loadCatalogos = async () => {
+  const loadCatalogos = useCallback(async () => {
     try {
       const res = await api.getCatalogos();
       setCatalogos({
@@ -66,17 +63,34 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
         tiposPlazo: res.data.tiposPlazo || [],
         tiposAmortizacion: res.data.tiposAmortizacion || []
       });
-      if (res.data.tiposPrestamo.length > 0 && !formData.tipo_prestamo_id) {
-        setFormData(prev => ({ ...prev, tipo_prestamo_id: res.data.tiposPrestamo[0].id }));
+      if (res.data.tiposPrestamo.length > 0) {
+        setFormData((prev) => prev.tipo_prestamo_id
+          ? prev
+          : { ...prev, tipo_prestamo_id: res.data.tiposPrestamo[0].id });
       }
-    } catch (err) {
+    } catch {
       if (onNotify) onNotify('Error cargando catálogos.', 'error');
     }
-  };
+  }, [onNotify]);
 
   useEffect(() => {
+    // Carga externa necesaria al montar la apertura de préstamos.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadCatalogos();
-  }, []);
+  }, [loadCatalogos]);
+
+  const tipoPlazoSeleccionado = catalogos.tiposPlazo.find(
+    (tipo) => Number(tipo.id) === Number(formData.tipo_plazo_id)
+  );
+  const fechaPrimerPagoPorDefecto = tipoPlazoSeleccionado && formData.fecha_apertura
+    ? calcularFechaPrimerPagoDefecto(
+      formData.fecha_apertura,
+      tipoPlazoSeleccionado.codigo,
+      tipoPlazoSeleccionado.dias,
+      Boolean(formData.incluye_sabado),
+      Boolean(formData.incluye_domingo)
+    )
+    : '';
 
   // Al abrir modal de clientes
   const handleOpenClientModal = async () => {
@@ -84,8 +98,10 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
     setIsClientModalOpen(true);
     try {
       const res = await api.getClientes({ estado: 'Activo' });
-      setClientesLista(res.data || []);
-    } catch (err) {
+      const clientes = res.data || [];
+      setClientesLista(clientes);
+      notifyQueryResult(onNotify, 'clientes activos', clientes.length);
+    } catch {
       if (onNotify) onNotify('Error cargando lista de clientes.', 'error');
     } finally {
       setIsClientLoading(false);
@@ -132,8 +148,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
     }
   };
 
-  // Guardar Préstamo
-  const handleGuardar = async () => {
+  const handleSolicitarGuardar = () => {
     if (!clienteSeleccionado) {
       if (onNotify) onNotify('Debe seleccionar un cliente mediante el modal de consulta.', 'error');
       return;
@@ -146,6 +161,13 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
       if (onNotify) onNotify(`El monto excede el crédito disponible del cliente (Disponible: RD$ ${proyeccion.creditoInfo.credito_disponible.toLocaleString()}).`, 'error');
       return;
     }
+
+    setIsConfirmOpen(true);
+  };
+
+  // Guardar Préstamo
+  const handleGuardar = async () => {
+    setIsConfirmOpen(false);
 
     setIsSaving(true);
     try {
@@ -181,7 +203,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
   const esDiario = tipoPlazoActual && tipoPlazoActual.codigo === 'diario';
 
   const clientModalColumns = [
-    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold' },
+    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold whitespace-nowrap' },
     {
       header: 'Cliente',
       render: (c) => (
@@ -247,7 +269,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
 
           <button
             type="button"
-            onClick={handleGuardar}
+            onClick={handleSolicitarGuardar}
             disabled={isSaving || !proyeccion}
             className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${proyeccion
                 ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
@@ -470,12 +492,11 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
             <label className="block text-xs font-semibold text-slate-700 mb-1">Fecha Primer Pago (Editable)</label>
             <input
               type="date"
-              value={formData.fecha_primer_pago}
+              value={formData.fecha_primer_pago || fechaPrimerPagoPorDefecto}
               onChange={(e) => {
                 setFormData({ ...formData, fecha_primer_pago: e.target.value });
                 setProyeccion(null);
               }}
-              placeholder="Automática si se omite"
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
             />
           </div>
@@ -697,6 +718,22 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato }) 
           }
         }}
         onNotify={onNotify}
+      />
+
+      <ConfirmActionModal
+        isOpen={isConfirmOpen}
+        onClose={() => setIsConfirmOpen(false)}
+        onConfirm={handleGuardar}
+        title="Confirmar apertura del préstamo"
+        description="Se creará el contrato y su cronograma de cuotas con los datos calculados."
+        details={[
+          { label: 'Cliente', value: clienteSeleccionado ? `${clienteSeleccionado.nombres} ${clienteSeleccionado.apellidos}` : '—' },
+          { label: 'Monto financiado', value: formatMoneda(formData.monto) },
+          { label: 'Número de cuotas', value: formData.plazo },
+          { label: 'Desembolso neto', value: formatMoneda(proyeccion?.desembolso) }
+        ]}
+        confirmLabel="Aperturar préstamo"
+        isProcessing={isSaving}
       />
     </div>
   );

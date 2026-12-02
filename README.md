@@ -241,4 +241,8 @@ Medidas activas de endurecimiento:
 - restricciones financieras y campos de auditoría en PostgreSQL;
 - reinicio de datos deshabilitado de forma predeterminada.
 
+En producción, configure `CORS_ORIGINS` con los orígenes exactos del frontend, separados por coma (por ejemplo, `https://sgp.ejemplo.com`). Si se sirve el frontend desde el mismo origen del servidor, no hace falta agregarlo. No use comodines para habilitar credenciales.
+
 Para habilitar excepcionalmente el reinicio desde la API en un entorno local, use `ALLOW_DATABASE_RESET=true`. Esta opción nunca funciona con `NODE_ENV=production` y requiere la confirmación exacta `REINICIAR BASE DE DATOS` en el cuerpo de la solicitud.
+
+Una base nueva en desarrollo se carga con datos de demostración; sus credenciales de prueba no son para producción. Una base nueva en producción se inicializa solo con catálogos y un administrador protegido. Configure `SGP_BOOTSTRAP_ADMIN_PASSWORD` (mínimo 10 caracteres, con mayúscula, minúscula y número); opcionalmente defina `SGP_BOOTSTRAP_ADMIN_USER`, `SGP_BOOTSTRAP_ADMIN_NAME` y `SGP_BOOTSTRAP_ADMIN_EMAIL`. Si detecta las claves de demostración en una base ya existente, exige la clave de arranque para rotar la del administrador y desactiva las cuentas de prueba que aún conserven su clave. En producción, `initDatabase(true)` también se rechaza.

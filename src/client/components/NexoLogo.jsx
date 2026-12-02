@@ -1,4 +1,3 @@
-import React from 'react';
 
 /** Monograma Nexo: capital y cliente conectados por una diagonal ascendente. */
 export default function NexoLogo({ size = 44, className = '', title = 'Nexo Crédito' }) {

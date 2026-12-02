@@ -4,6 +4,7 @@ import {
   calcularFechaPrimerPagoDefecto, 
   calcularMoraCuota 
 } from '../utils/calculations.js';
+import { obtenerFechaSantoDomingo } from '../../shared/fechas.js';
 
 export const prestamoService = {
   /**
@@ -64,7 +65,7 @@ export const prestamoService = {
       seguro_monto = 0,
       gasto_cierre = 0,
       gasto_cierre_financiado = false,
-      fecha_apertura = new Date().toISOString().split('T')[0],
+      fecha_apertura = obtenerFechaSantoDomingo(),
       fecha_primer_pago
     } = params;
 
@@ -148,7 +149,7 @@ export const prestamoService = {
         seguro_monto = 0,
         gasto_cierre = 0,
         gasto_cierre_financiado = false,
-        fecha_apertura = new Date().toISOString().split('T')[0],
+        fecha_apertura = obtenerFechaSantoDomingo(),
         fecha_primer_pago
       } = params;
 
@@ -333,7 +334,7 @@ export const prestamoService = {
     if (!prestamo) return null;
 
     // Actualizar estado de cuotas vencidas y mora dinámica
-    const hoyStr = new Date().toISOString().split('T')[0];
+    const hoyStr = obtenerFechaSantoDomingo();
     const cuotas = await db.prepare(`
       SELECT * FROM prestamos_cuotas 
       WHERE prestamo_id = ? 
@@ -341,7 +342,8 @@ export const prestamoService = {
     `).all(id);
 
     let moraTotalPendiente = 0;
-    const cuotasProcesadas = await Promise.all(cuotas.map(async (c) => {
+    const cuotasProcesadas = [];
+    for (const c of cuotas) {
       let moraSugerida = c.mora_acumulada;
       let estadoActual = c.estado;
 
@@ -352,25 +354,21 @@ export const prestamoService = {
 
         // Persistir estado Vencida y mora acumulada en base de datos
         if (c.estado !== estadoActual || c.mora_acumulada !== moraSugerida) {
-          try {
-            await db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?')
-              .run(estadoActual, moraSugerida, c.id);
-          } catch (dbErr) {
-            // Manejo preventivo si la conexión está ocupada
-          }
+          await db.prepare('UPDATE prestamos_cuotas SET estado = ?, mora_acumulada = ? WHERE id = ?')
+            .run(estadoActual, moraSugerida, c.id);
         }
       }
 
       const moraPendienteCuota = Math.max(0, moraSugerida - (c.mora_pagada || 0));
       moraTotalPendiente += moraPendienteCuota;
 
-      return {
+      cuotasProcesadas.push({
         ...c,
         mora_acumulada: moraSugerida,
         mora_pendiente: moraPendienteCuota,
         estado: estadoActual
-      };
-    }));
+      });
+    }
 
     prestamo.cuotas = cuotasProcesadas;
     prestamo.mora_pendiente = Number(moraTotalPendiente.toFixed(2));
@@ -436,7 +434,7 @@ export const prestamoService = {
   /**
    * Sincroniza y persiste el estado de cuotas vencidas y mora acumulada en toda la cartera
    */
-  async sincronizarCuotasVencidas(fechaStr = new Date().toISOString().split('T')[0]) {
+  async sincronizarCuotasVencidas(fechaStr = obtenerFechaSantoDomingo()) {
     const prestamosActivos = await db.prepare("SELECT id, tipo_mora, valor_mora FROM prestamos WHERE estado = 'Activo'").all();
     let cuotasActualizadas = 0;
 

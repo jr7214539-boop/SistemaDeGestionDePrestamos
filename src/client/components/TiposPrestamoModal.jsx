@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from './Modal';
 import { Plus, Edit2, CheckCircle2, XCircle, Save } from 'lucide-react';
 import { api } from '../services/api';
@@ -14,7 +14,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
     estado: 'Activo'
   });
 
-  const loadTipos = async () => {
+  const loadTipos = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await api.getTiposPrestamo(true);
@@ -24,19 +24,25 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [onNotify]);
 
   const resetForm = () => {
     setEditingId(null);
     setFormData({ nombre: '', descripcion: '', estado: 'Activo' });
   };
 
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
+
   useEffect(() => {
     if (isOpen) {
+      // Carga asíncrona necesaria al abrir el mantenimiento.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       loadTipos();
-      resetForm();
     }
-  }, [isOpen]);
+  }, [isOpen, loadTipos]);
 
   const handleEdit = (item) => {
     setEditingId(item.id);
@@ -79,7 +85,7 @@ export function TiposPrestamoModal({ isOpen, onClose, onCreatedOrUpdated, onNoti
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Mantenimiento de Tipos de Préstamo" maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Mantenimiento de Tipos de Préstamo" maxWidth="max-w-3xl">
       <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
         {/* Formulario Crear/Editar */}
         <div className="nc-loan-type-form md:col-span-2 bg-[#f5f3ed] p-4 rounded-xl border border-[#dfe2dc]">

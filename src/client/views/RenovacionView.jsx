@@ -1,23 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   RefreshCcw, 
   Search, 
-  CheckCircle2, 
-  AlertCircle, 
-  Layers, 
-  DollarSign, 
-  ArrowRight, 
-  Save, 
-  RotateCcw,
-  Check,
-  Percent
+  Save
 } from 'lucide-react';
 import { api } from '../services/api';
 import { ModalDeConsulta } from '../components/ModalDeConsulta';
-import { ReciboModal } from '../components/ReciboModal';
+import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
+import { notifyQueryResult } from '../utils/feedback';
 
-export const RenovacionView = ({ onNotify, onNavigate }) => {
+export const RenovacionView = ({ onNotify }) => {
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
   const [clientesLista, setClientesLista] = useState([]);
@@ -54,6 +47,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
   const [proyeccion, setProyeccion] = useState(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isConfirmRenewalOpen, setIsConfirmRenewalOpen] = useState(false);
 
   // Cargar catálogos
   useEffect(() => {
@@ -63,22 +57,28 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
         tiposPlazo: res.data.tiposPlazo || [],
         tiposAmortizacion: res.data.tiposAmortizacion || []
       });
-    }).catch(() => {});
-  }, []);
+    }).catch((err) => {
+      if (onNotify) onNotify(err.message || 'No fue posible cargar los catálogos de renovación.', 'error');
+    });
+  }, [onNotify]);
 
   // Cargar préstamos activos del cliente
   const loadClientePrestamos = async (clienteId) => {
     try {
       const res = await api.getPrestamosParaRenovar(clienteId);
-      setPrestamosActivos(res.data || []);
+      const prestamos = res.data || [];
+      setPrestamosActivos(prestamos);
       // Reset selección
       const map = {};
-      (res.data || []).forEach(p => {
+      prestamos.forEach(p => {
         map[p.id] = { selected: false, base_saldo: 'capital_pendiente' };
       });
       setSelectedLoansMap(map);
+      notifyQueryResult(onNotify, 'préstamos activos para renovar', prestamos.length);
+      return true;
     } catch (err) {
       if (onNotify) onNotify(err.message, 'error');
+      return false;
     }
   };
 
@@ -88,19 +88,21 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
     setIsClientModalOpen(true);
     try {
       const res = await api.getClientes({ estado: 'Activo' });
-      setClientesLista(res.data || []);
-    } catch (err) {
+      const clientes = res.data || [];
+      setClientesLista(clientes);
+      notifyQueryResult(onNotify, 'clientes activos', clientes.length);
+    } catch {
       if (onNotify) onNotify('Error cargando clientes.', 'error');
     } finally {
       setIsClientLoading(false);
     }
   };
 
-  const handleSelectClient = (cli) => {
+  const handleSelectClient = async (cli) => {
     setClienteSeleccionado(cli);
-    loadClientePrestamos(cli.id);
     setProyeccion(null);
-    if (onNotify) onNotify(`Cliente ${cli.nombres} ${cli.apellidos} seleccionado.`, 'info');
+    const loaded = await loadClientePrestamos(cli.id);
+    if (!loaded) setClienteSeleccionado(null);
   };
 
   // Toggle selección de préstamo a renovar (máximo 3)
@@ -197,8 +199,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
     }
   };
 
-  // Procesar Renovación en 1 Transacción Atómica
-  const handleProcesarRenovacion = async () => {
+  const handleSolicitarRenovacion = () => {
     if (listaSeleccionada.length === 0) {
       if (onNotify) onNotify('Seleccione al menos un préstamo para renovar.', 'error');
       return;
@@ -211,6 +212,13 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
       if (onNotify) onNotify('El monto del nuevo préstamo no puede ser menor a los saldos cancelados.', 'error');
       return;
     }
+
+    setIsConfirmRenewalOpen(true);
+  };
+
+  // Procesar Renovación en 1 Transacción Atómica
+  const handleProcesarRenovacion = async () => {
+    setIsConfirmRenewalOpen(false);
 
     setIsProcessing(true);
     try {
@@ -241,7 +249,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
   };
 
   const clientModalColumns = [
-    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold' },
+    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold whitespace-nowrap' },
     { 
       header: 'Cliente', 
       render: (c) => (
@@ -298,7 +306,7 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
 
           <button
             type="button"
-            onClick={handleProcesarRenovacion}
+            onClick={handleSolicitarRenovacion}
             disabled={isProcessing || !proyeccion || listaSeleccionada.length === 0}
             className={`px-5 py-2 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-md ${
               proyeccion && listaSeleccionada.length > 0
@@ -662,6 +670,23 @@ export const RenovacionView = ({ onNotify, onNavigate }) => {
         onSelect={handleSelectClient}
         searchPlaceholder="Buscar por cédula o nombre del cliente..."
         isLoading={isClientLoading}
+      />
+
+      <ConfirmActionModal
+        isOpen={isConfirmRenewalOpen}
+        onClose={() => setIsConfirmRenewalOpen(false)}
+        onConfirm={handleProcesarRenovacion}
+        title="Confirmar renovación de préstamos"
+        description="Los préstamos seleccionados se cancelarán y se creará el nuevo contrato en una sola transacción."
+        details={[
+          { label: 'Cliente', value: clienteSeleccionado ? `${clienteSeleccionado.nombres} ${clienteSeleccionado.apellidos}` : '—' },
+          { label: 'Préstamos a renovar', value: listaSeleccionada.length },
+          { label: 'Saldo a cancelar', value: formatMoneda(totalCancelacion) },
+          { label: 'Nuevo préstamo', value: formatMoneda(newLoanData.monto) },
+          { label: 'Desembolso final', value: formatMoneda(desembolsoFinalEstimado) }
+        ]}
+        confirmLabel="Procesar renovación"
+        isProcessing={isProcessing}
       />
     </div>
   );

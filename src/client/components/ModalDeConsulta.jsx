@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Modal } from './Modal';
 import { Search, Check, RefreshCw } from 'lucide-react';
 
@@ -17,12 +17,11 @@ export function ModalDeConsulta({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      setSearchTerm('');
-      setSelectedItem(null);
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    setSearchTerm('');
+    setSelectedItem(null);
+    onClose();
+  };
 
   const handleSearch = (e) => {
     const val = e.target.value;
@@ -49,18 +48,18 @@ export function ModalDeConsulta({
   const handleRowDoubleClick = (item) => {
     setSelectedItem(item);
     onSelect(item);
-    onClose();
+    handleClose();
   };
 
   const handleConfirmSelect = () => {
     if (selectedItem) {
       onSelect(selectedItem);
-      onClose();
+      handleClose();
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="max-w-4xl">
+    <Modal isOpen={isOpen} onClose={handleClose} title={title} maxWidth="max-w-4xl">
       <div className="nc-consulta-layout flex flex-col space-y-4">
         {/* Search Bar */}
         <div className="relative">

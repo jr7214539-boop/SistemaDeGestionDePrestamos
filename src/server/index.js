@@ -21,9 +21,10 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://tiles.openfreemap.org'],
       fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'https://tiles.openfreemap.org'],
+      workerSrc: ["'self'", 'blob:'],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       frameAncestors: ["'none'"]
@@ -34,7 +35,7 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
-const allowedOrigins = [
+const localOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
   'http://localhost:3001',
@@ -42,14 +43,23 @@ const allowedOrigins = [
   'http://127.0.0.1:3000',
   'http://127.0.0.1:3001'
 ];
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([
+  ...(process.env.NODE_ENV === 'production' ? [] : localOrigins),
+  ...configuredOrigins
+]);
 
 app.use(cors({
   origin: (origin, callback) => {
     // Permitir solicitudes sin origen (como apps móviles, curl, o mismo origen)
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.has(origin)) {
       return callback(null, true);
     }
-    return callback(new Error(`CORS policy: El origen ${origin} no tiene acceso autorizado.`));
+    // Negar CORS sin convertirlo en un error HTTP 500; el navegador bloquea la respuesta.
+    return callback(null, false);
   },
   credentials: true
 }));
@@ -66,6 +76,9 @@ try {
 
 // Rutas de API
 app.use('/api', apiRoutes);
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: 'Ruta de API no encontrada.' });
+});
 
 // Servir frontend en producción si existe la carpeta dist
 const distPath = path.resolve(__dirname, '../../dist');

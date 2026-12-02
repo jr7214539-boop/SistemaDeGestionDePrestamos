@@ -129,7 +129,8 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!usuario.trim() || !password.trim()) {
-      setError('Ingresa tu usuario y contraseña para continuar.');
+      const message = 'Ingresa tu usuario y contraseña para continuar.';
+      setError(message);
       return;
     }
     setIsLoading(true);
@@ -140,12 +141,11 @@ export const LoginView = ({ onLoginSuccess, onNotify }) => {
       else localStorage.removeItem('sgp_remembered_user');
       localStorage.setItem('sgp_auth_token', response.data.token);
       localStorage.setItem('sgp_auth_user', JSON.stringify(response.data.user));
-      onNotify?.(`¡Bienvenido(a), ${response.data.user.nombre}!`, 'success');
+      onNotify?.(`Inicio de sesión correcto. Bienvenido(a), ${response.data.user.nombre}.`, 'success');
       onLoginSuccess(response.data.user);
     } catch (loginError) {
       const message = loginError.message || 'Credenciales incorrectas o usuario no autorizado.';
       setError(message);
-      onNotify?.(message, 'error');
     } finally {
       setIsLoading(false);
     }

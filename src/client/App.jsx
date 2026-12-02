@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   RefreshCcw,
   CheckCircle2,
@@ -32,6 +32,53 @@ import {
   PerfilDetallesModal 
 } from './components/PerfilModals';
 import { api } from './services/api';
+
+const feedbackTitles = {
+  success: 'Operación completada',
+  error: 'No se pudo completar',
+  info: 'Información',
+  query: 'Consulta completada',
+};
+
+function ToastStack({ toasts, onRemove }) {
+  const successAlert = toasts.find((toast) => toast.type === 'success');
+  const visibleToasts = toasts.filter((toast) => toast.type !== 'success');
+
+  return (
+    <>
+      {successAlert && (
+        <div className="nc-success-alert-backdrop no-print" role="presentation">
+          <section className="nc-success-alert" role="alertdialog" aria-modal="true" aria-labelledby="nc-success-title" aria-describedby="nc-success-message">
+            <span className="nc-success-alert-icon" aria-hidden="true"><CheckCircle2 /></span>
+            <h2 id="nc-success-title">
+              {successAlert.message.startsWith('Inicio de sesión correcto') ? '¡Bienvenido(a)!' : 'Operación completada'}
+            </h2>
+            <p id="nc-success-message">{successAlert.message}</p>
+          </section>
+        </div>
+      )}
+      <div className="nc-toast-stack no-print" role="region" aria-label="Notificaciones del sistema" aria-live="polite">
+      {visibleToasts.map((toast) => (
+        <div key={toast.id} className={`nc-toast is-${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>
+          <span className="nc-toast-icon" aria-hidden="true">
+            {toast.type === 'success' && <CheckCircle2 />}
+            {toast.type === 'query' && <CheckCircle2 />}
+            {toast.type === 'error' && <AlertCircle />}
+            {toast.type === 'info' && <Info />}
+          </span>
+          <div className="nc-toast-copy">
+            <strong>{feedbackTitles[toast.type] || feedbackTitles.info}</strong>
+            <p>{toast.message}</p>
+          </div>
+          <button type="button" onClick={() => onRemove(toast.id)} aria-label="Cerrar notificación">
+            <X />
+          </button>
+        </div>
+      ))}
+      </div>
+    </>
+  );
+}
 
 export function App() {
   const [currentUser, setCurrentUser] = useState(() => {
@@ -68,11 +115,6 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('sgp_theme') || 'light';
-    setAppTheme(savedTheme);
-  }, [currentUser]);
-
-  useEffect(() => {
     document.documentElement.style.colorScheme = appTheme;
     document.documentElement.classList.toggle('sgp-theme-dark', appTheme === 'dark');
     document.documentElement.classList.toggle('sgp-theme-light', appTheme !== 'dark');
@@ -91,8 +133,6 @@ export function App() {
     const token = localStorage.getItem('sgp_auth_token');
     if (!token) {
       localStorage.removeItem('sgp_auth_user');
-      setCurrentUser(null);
-      setIsAuthChecking(false);
       return;
     }
 
@@ -129,13 +169,20 @@ export function App() {
     });
   };
 
-  const addToast = (message, type = 'info') => {
+  // Estabilidad necesaria para que las vistas no repitan consultas por render.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
+  const addToast = useCallback((message, type = 'info') => {
+    const normalizedType = ['success', 'error', 'info', 'query'].includes(type) ? type : 'info';
+    const normalizedMessage = String(message || 'La operación no devolvió información adicional.');
     const id = Date.now() + Math.random();
-    setToasts(prev => [...prev, { id, message, type }]);
+    setToasts(prev => [
+      ...prev.filter(toast => toast.message !== normalizedMessage),
+      { id, message: normalizedMessage, type: normalizedType },
+    ].slice(-4));
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
-    }, 4500);
-  };
+    }, normalizedType === 'success' ? 3600 : 4500);
+  }, []);
 
   const removeToast = (id) => {
     setToasts(prev => prev.filter(t => t.id !== id));
@@ -151,7 +198,12 @@ export function App() {
   }
 
   if (!currentUser) {
-    return <LoginView onLoginSuccess={setCurrentUser} onNotify={addToast} />;
+    return (
+      <>
+        <LoginView onLoginSuccess={setCurrentUser} onNotify={addToast} />
+        <ToastStack toasts={toasts} onRemove={removeToast} />
+      </>
+    );
   }
 
   // Lista de navegación según el rol del usuario
@@ -194,7 +246,7 @@ export function App() {
     }
     if (currentView === 'recibos') return <ReciboIngresosView onNotify={addToast} />;
     if (currentView === 'renovacion') return <RenovacionView onNotify={addToast} onNavigate={setCurrentView} />;
-    if (currentView === 'caja') return <CajaView onNotify={addToast} />;
+    if (currentView === 'caja') return <CajaView onNotify={addToast} currentUser={currentUser} />;
     return null;
   };
 
@@ -225,7 +277,7 @@ export function App() {
             </button>
 
             {/* Enlaces de Navegación con Píldoras Circulares y Activo Luminoso */}
-            <nav className="hidden md:flex items-center space-x-1">
+            <nav className="hidden lg:flex items-center space-x-1" aria-label="Navegación principal">
               {navItems.map((item) => {
                 const isActive = currentView === item.id;
                 return (
@@ -435,9 +487,8 @@ export function App() {
           </div>
 
           {/* Barra de Navegación Móvil (< md) */}
-          <div className="md:hidden flex overflow-x-auto mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none shadow-md">
+          <nav className="nc-mobile-nav lg:hidden flex overflow-x-auto overflow-y-hidden mt-2 px-2 py-1.5 floating-navbar space-x-1 scrollbar-none shadow-md overscroll-x-contain" aria-label="Navegación principal móvil">
             {navItems.map((item) => {
-              const Icon = item.icon;
               const isActive = currentView === item.id;
               return (
                 <button
@@ -450,12 +501,34 @@ export function App() {
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <SgpIcon name={item.icon} className="w-3.5 h-3.5" />
                   <span>{item.label}</span>
                 </button>
               );
             })}
-          </div>
+            {['Administrador', 'Oficial'].includes(currentUser.rol) && (
+              <button
+                type="button"
+                onClick={() => setIsTiposModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 text-slate-600 hover:bg-slate-100"
+                title="Mantenimiento Auxiliar de Tipos de Préstamo"
+              >
+                <SgpIcon name="types" className="w-3.5 h-3.5" />
+                <span>Tipos</span>
+              </button>
+            )}
+            {currentUser.rol === 'Administrador' && (
+              <button
+                type="button"
+                onClick={() => setIsUsuariosModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 text-slate-600 hover:bg-slate-100"
+                title="Gestión de Usuarios y Roles (RBAC)"
+              >
+                <SgpIcon name="security" className="w-3.5 h-3.5" />
+                <span>Usuarios</span>
+              </button>
+            )}
+          </nav>
         </div>
       </header>
 
@@ -515,33 +588,7 @@ export function App() {
         onNotify={addToast}
       />
 
-      {/* Notificaciones Flotantes (Toasts Glassmorphic) */}
-      <div className="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 max-w-sm pointer-events-none no-print">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto p-4 rounded-2xl shadow-xl backdrop-blur-xl border flex items-start space-x-3 transition-all ${
-              t.type === 'success'
-                ? 'bg-slate-900/90 text-white border-slate-700/80 shadow-emerald-500/10'
-                : t.type === 'error'
-                ? 'bg-rose-950/90 text-rose-100 border-rose-800/80 shadow-rose-500/10'
-                : 'bg-emerald-950/95 text-emerald-50 border-emerald-800/80 shadow-emerald-500/10'
-            }`}
-          >
-            {t.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
-            {t.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />}
-            {t.type === 'info' && <Info className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
-            <div className="flex-1 text-xs leading-relaxed font-medium">{t.message}</div>
-            <button
-              type="button"
-              onClick={() => removeToast(t.id)}
-              className="text-slate-400 hover:text-white"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
-      </div>
+      <ToastStack toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

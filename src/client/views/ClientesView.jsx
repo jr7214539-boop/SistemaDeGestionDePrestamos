@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
+import { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { 
   Users, 
   Search, 
@@ -24,6 +24,7 @@ import {
   sanitizeNumericDocumentId,
   sanitizePersonName
 } from '../utils/inputValidation';
+import { notifyQueryResult } from '../utils/feedback';
 
 const ClienteUbicacionMap = lazy(() => import('../components/ClienteUbicacionMap')
   .then((module) => ({ default: module.ClienteUbicacionMap })));
@@ -35,6 +36,8 @@ export const ClientesView = ({ onNotify }) => {
   const [isConsultModalOpen, setIsConsultModalOpen] = useState(false);
   const [consultData, setConsultData] = useState([]);
   const [isConsultLoading, setIsConsultLoading] = useState(false);
+  const consultSearchTimerRef = useRef(null);
+  const consultSearchSequenceRef = useRef(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
@@ -112,12 +115,12 @@ export const ClientesView = ({ onNotify }) => {
           tiposDocumento: res.data.tiposDocumento || [],
           nacionalidades: res.data.nacionalidades || []
         });
-      } catch (err) {
+      } catch {
         if (onNotify) onNotify('Error cargando catálogos.', 'error');
       }
     };
     loadCats();
-  }, []);
+  }, [onNotify]);
 
   // Formateador de Cédula en vivo (000-0000000-0)
   const formatDocumentoInput = (val, tipoId) => {
@@ -157,7 +160,7 @@ export const ClientesView = ({ onNotify }) => {
             if (onNotify) onNotify(`¡Registro encontrado! Se cargaron los datos de ${res.data.nombres} ${res.data.apellidos}.`, 'info');
           }
         }
-      } catch (err) {
+      } catch {
         // No existe, continuar normalmente
       }
     }
@@ -216,7 +219,7 @@ export const ClientesView = ({ onNotify }) => {
           setGaranteReadOnly(false);
           setFormData(prev => ({ ...prev, id_garante: null }));
         }
-      } catch (err) {
+      } catch {
         setGaranteReadOnly(false);
       }
     }
@@ -316,16 +319,35 @@ export const ClientesView = ({ onNotify }) => {
 
   // Abrir Modal de Consulta para Modificar Cliente
   const handleOpenConsultModal = async () => {
+    consultSearchSequenceRef.current += 1;
     setIsConsultLoading(true);
     setIsConsultModalOpen(true);
     try {
       const res = await api.getClientes();
-      setConsultData(res.data || []);
-    } catch (err) {
+      const clientes = res.data || [];
+      setConsultData(clientes);
+      notifyQueryResult(onNotify, 'clientes registrados', clientes.length);
+    } catch {
       if (onNotify) onNotify('Error cargando lista de clientes.', 'error');
     } finally {
       setIsConsultLoading(false);
     }
+  };
+
+  const handleSearchConsult = (search) => {
+    if (consultSearchTimerRef.current) clearTimeout(consultSearchTimerRef.current);
+    const sequence = ++consultSearchSequenceRef.current;
+    consultSearchTimerRef.current = setTimeout(async () => {
+      setIsConsultLoading(true);
+      try {
+        const res = await api.getClientes({ search: search.trim() });
+        if (sequence === consultSearchSequenceRef.current) setConsultData(res.data || []);
+      } catch (err) {
+        if (sequence === consultSearchSequenceRef.current && onNotify) onNotify(err.message || 'No se pudo buscar el cliente.', 'error');
+      } finally {
+        if (sequence === consultSearchSequenceRef.current) setIsConsultLoading(false);
+      }
+    }, 250);
   };
 
   const handleSelectFromConsult = (cli) => {
@@ -372,7 +394,7 @@ export const ClientesView = ({ onNotify }) => {
         setUltimaDireccionGeocodificada(direccionObtenida);
         if (onNotify) onNotify('Ubicación y dirección residencial preparadas para guardar.', 'success');
       }
-    } catch (err) {
+    } catch {
       if (onNotify) {
         onNotify('El punto quedó marcado. Complete la dirección manualmente para guardar el cliente.', 'info');
       }
@@ -516,7 +538,7 @@ export const ClientesView = ({ onNotify }) => {
 
   // Columnas para el modal de consulta
   const consultColumns = [
-    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold' },
+    { header: 'Documento', accessor: 'numero_documento', className: 'font-mono text-xs font-semibold whitespace-nowrap' },
     { 
       header: 'Cliente', 
       render: (c) => (
@@ -526,7 +548,7 @@ export const ClientesView = ({ onNotify }) => {
         </div>
       )
     },
-    { header: 'Teléfono', accessor: 'telefono_principal', className: 'text-xs text-slate-600' },
+    { header: 'Teléfono', accessor: 'telefono_principal', className: 'text-xs text-slate-600 whitespace-nowrap' },
     { 
       header: 'Límite Crédito', 
       render: (c) => <span className="font-mono text-xs font-semibold">RD$ {Number(c.limite_credito || 0).toLocaleString()}</span> 
@@ -1381,6 +1403,7 @@ export const ClientesView = ({ onNotify }) => {
         onSelect={handleSelectFromConsult}
         searchPlaceholder="Buscar por cédula, RNC, nombre o correo..."
         isLoading={isConsultLoading}
+        onSearchChange={handleSearchConsult}
       />
     </div>
   );

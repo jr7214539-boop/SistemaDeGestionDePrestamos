@@ -1,20 +1,15 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { 
   KeyRound, 
   Camera, 
   User, 
   Mail, 
-  ShieldCheck, 
   X, 
-  Check, 
   Upload, 
   Trash2, 
   Eye, 
   EyeOff, 
   AlertCircle, 
-  Sparkles,
-  Calendar,
-  Clock
 } from 'lucide-react';
 import { api } from '../services/api';
 import { sanitizePersonName } from '../utils/inputValidation';

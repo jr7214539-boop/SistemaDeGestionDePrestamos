@@ -1,9 +1,36 @@
-import React, { useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import L from 'leaflet';
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
+import { setWorkerUrl } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
 const CENTRO_REPUBLICA_DOMINICANA = [18.7357, -70.1627];
+const ESTILO_MAPA = 'https://tiles.openfreemap.org/styles/liberty';
+setWorkerUrl(maplibreWorkerUrl);
+
+function CapaBaseLibre() {
+  const map = useMap();
+
+  useEffect(() => {
+    const atribucion = L.control.attribution({ prefix: false }).addTo(map);
+    atribucion.addAttribution(
+      '<a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'
+    );
+    const capa = maplibreGL({
+      style: ESTILO_MAPA,
+      attributionControl: false
+    }).addTo(map);
+    return () => {
+      map.removeLayer(capa);
+      map.removeControl(atribucion);
+    };
+  }, [map]);
+
+  return null;
+}
 
 function SelectorDePunto({ onChange }) {
   useMapEvents({
@@ -54,14 +81,14 @@ export function ClienteUbicacionMap({ latitud, longitud, onChange }) {
       <MapContainer
         center={posicion || CENTRO_REPUBLICA_DOMINICANA}
         zoom={posicion ? 16 : 8}
+        minZoom={1}
+        maxBounds={[[-85.051129, -180], [85.051129, 180]]}
+        maxBoundsViscosity={1}
         scrollWheelZoom={false}
         className="h-full min-h-[310px] w-full"
         aria-label="Mapa para seleccionar la residencia del cliente"
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        <CapaBaseLibre />
         <SelectorDePunto onChange={onChange} />
         <SincronizarVista posicion={posicion} />
         {posicion && (
