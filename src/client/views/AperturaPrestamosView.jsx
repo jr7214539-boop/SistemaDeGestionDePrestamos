@@ -239,8 +239,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato, cu
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-3"><button className="nc-record-button" onClick={() => { setFormData(initialParams); setProyeccion(null); setClienteSeleccionado(null); setEditorOpen(true); }}>Nuevo préstamo</button><button className="nc-record-button" onClick={() => setIsTiposModalOpen(true)}>Tipos de préstamo</button></div>
-      <ConsultasView title="Préstamos" refreshKey={refreshKey} currentUser={currentUser} onNotify={onNotify} onNavigate={onNavigate} onOpenContrato={onOpenContrato} />
+      <ConsultasView title="Préstamos" refreshKey={refreshKey} currentUser={currentUser} onNotify={onNotify} onNavigate={onNavigate} onOpenContrato={onOpenContrato} headerActions={<div className="flex flex-wrap gap-2"><button className="nc-record-button" onClick={() => { setFormData(initialParams); setProyeccion(null); setClienteSeleccionado(null); setEditorOpen(true); }}>Nuevo préstamo</button><button className="nc-record-button" onClick={() => setIsTiposModalOpen(true)}>Tipos de préstamo</button></div>} />
       <Modal isOpen={editorOpen} onClose={() => { if (!isSaving) setEditorOpen(false); }} title="Nuevo préstamo" maxWidth="max-w-6xl">
         {/* Top Header */}
         <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">

@@ -5,7 +5,7 @@ import { Modal } from '../components/Modal';
 import { api } from '../services/api';
 
 const money = value => 'RD$ ' + Number(value || 0).toLocaleString('es-DO',{minimumFractionDigits:2,maximumFractionDigits:2});
-export default function ConsultasView({ currentUser, onNotify, onNavigate, onOpenContrato, title='Consulta de préstamos', refreshKey=0 }) {
+export default function ConsultasView({ currentUser, onNotify, onNavigate, onOpenContrato, title='Consulta de préstamos', refreshKey=0, headerActions = null }) {
   const [rows,setRows] = useState([]);
   const [loading,setLoading] = useState(true);
   const [detail,setDetail] = useState(null);
@@ -32,7 +32,7 @@ export default function ConsultasView({ currentUser, onNotify, onNavigate, onOpe
     {row.estado==='Activo' && ['Administrador','Cajero'].includes(role) && <button className="nc-record-button" onClick={()=>onNavigate('recibos',row.id)}>Cobrar</button>}
     {row.estado==='Activo' && ['Administrador','Oficial'].includes(role) && <button className="nc-record-button" onClick={()=>onNavigate('renovacion',row.cliente_id)}>Renovar</button>}
   </div>;
-  return <div className="space-y-4"><div className="nc-module-header bg-white p-5 rounded-2xl border border-slate-200"><h2 className="text-xl font-bold">{title}</h2><p className="text-sm mt-1">Busque por número, cliente o documento y abra la operación que necesita.</p></div>
+  return <div className="space-y-4"><div className="nc-module-header flex flex-col gap-3 bg-white p-5 rounded-2xl border border-slate-200 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-xl font-bold">{title}</h2><p className="text-sm mt-1">Busque por número, cliente o documento y abra la operación que necesita.</p></div>{headerActions}</div>
     <RecordTable rows={rows} loading={loading} onRefresh={()=>load(query)} onOpen={open} onSearchChange={setQuery} placeholder="Buscar préstamo, cliente o documento" tableClassName="nc-loan-record-table" columns={[
       {header:'Préstamo',accessor:'numero',className:'nc-loan-contract'}, {header:'Cliente',accessor:'cliente_nombre_completo',className:'nc-loan-client'},
       {header:'Documento',accessor:'cliente_documento',className:'nc-loan-document'}, {header:'Monto',render:r=>money(r.monto),className:'nc-loan-amount'},

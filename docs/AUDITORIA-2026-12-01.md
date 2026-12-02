@@ -48,3 +48,12 @@ Se revisaron formularios, API, autenticación, clientes y garantes, préstamos, 
 - La demostración visible del sistema queda pendiente del aviso del usuario.
 
 Referencia técnica de la corrección de exportación: [opción onclone de html2canvas](https://html2canvas.hertzen.com/configuration), utilizada para preparar la copia del documento sin cambiar su apariencia en pantalla.
+
+## Seguimiento — 2 de diciembre de 2026
+
+- La vista de préstamos ahora reúne las acciones «Nuevo préstamo» y «Tipos de préstamo» con el título y la descripción del módulo, en lugar de dejarlas en una fila separada.
+- Las vistas principales se cargan bajo demanda. En la compilación de producción, el paquete inicial de JavaScript quedó en 340.78 kB (100.76 kB gzip), frente a los 516.76 kB previos. El mapa de clientes sigue siendo una dependencia grande, pero se carga bajo demanda al abrir el componente del mapa.
+- Se uniformó la paleta verde clara de las pantallas operativas y los modales, sin aplicar estos cambios al dashboard.
+- Nueva verificación local: 86/86 pruebas funcionales y 31 comprobaciones adicionales superadas; ESLint y compilación de producción terminaron correctamente. La compilación conserva una advertencia por el tamaño del módulo del mapa y su worker.
+- No se completó una inspección visual nueva en Chrome en este seguimiento: la herramienta no pudo conectar el depurador de la pestaña y luego detuvo el control al no poder confirmar la URL. Por tanto, los cambios visuales de este seguimiento requieren confirmación en pantalla.
+- Este seguimiento no incluye una prueba real de envío SMTP/WhatsApp, servicios externos de mapas, impresora física ni certificación legal; permanecen condicionados por credenciales, disponibilidad y revisión profesional.

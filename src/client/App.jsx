@@ -1,5 +1,5 @@
 import { useNotice } from './utils/noticeContext';
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import {
   RefreshCcw,
   LogOut,
@@ -14,13 +14,13 @@ import NexoLogo from './components/NexoLogo';
 import SgpIcon from './components/SgpIcon';
 import { normalizeProfilePhoto } from './utils/profileAvatar';
 import { DashboardView } from './views/DashboardView';
-import ConsultasView from './views/ConsultasView';
-import { ClientesView } from './views/ClientesView';
-import { AperturaPrestamosView } from './views/AperturaPrestamosView';
-import { ReciboIngresosView } from './views/ReciboIngresosView';
-import { RenovacionView } from './views/RenovacionView';
-import { CajaView } from './views/CajaView';
-import { LoginView } from './views/LoginView';
+const ConsultasView = lazy(() => import('./views/ConsultasView'));
+const ClientesView = lazy(() => import('./views/ClientesView').then(module => ({ default: module.ClientesView })));
+const AperturaPrestamosView = lazy(() => import('./views/AperturaPrestamosView').then(module => ({ default: module.AperturaPrestamosView })));
+const ReciboIngresosView = lazy(() => import('./views/ReciboIngresosView').then(module => ({ default: module.ReciboIngresosView })));
+const RenovacionView = lazy(() => import('./views/RenovacionView').then(module => ({ default: module.RenovacionView })));
+const CajaView = lazy(() => import('./views/CajaView').then(module => ({ default: module.CajaView })));
+const LoginView = lazy(() => import('./views/LoginView').then(module => ({ default: module.LoginView })));
 import { UsuariosModal } from './components/UsuariosModal';
 import { ContratoModal } from './components/ContratoModal';
 import {
@@ -130,7 +130,9 @@ export function App() {
   }
 
   if (!currentUser) {
-    return <LoginView onLoginSuccess={setCurrentUser} onNotify={addToast} />;
+    return <Suspense fallback={<div className="nc-dashboard-state min-h-screen" role="status">Cargando acceso…</div>}>
+      <LoginView onLoginSuccess={setCurrentUser} onNotify={addToast} />
+    </Suspense>;
   }
 
   // Lista de navegación según el rol del usuario
@@ -180,7 +182,7 @@ export function App() {
   };
 
   return (
-    <div className={`app-shell ${appTheme === 'dark' ? 'theme-dark' : 'theme-light'} min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 selection:bg-emerald-700 selection:text-white`}>
+    <div data-view={currentView} className={`app-shell ${appTheme === 'dark' ? 'theme-dark' : 'theme-light'} min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 selection:bg-emerald-700 selection:text-white`}>
       {/* =========================================================================
           BARRA DE NAVEGACIÓN SUPERIOR FLOTANTE CIRCULAR AL TOPE
           (Permanece en el tope superior y no baja con el scroll)
@@ -430,8 +432,10 @@ export function App() {
       {/* =========================================================================
           CONTENEDOR PRINCIPAL DE VISTA (CUBRE EL RECUADRO COMPLETO DE LA PANTALLA)
           ========================================================================= */}
-      <main className="flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-3 pb-12">
-        {renderView()}
+      <main data-view={currentView} className="flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-3 pb-12">
+        <Suspense fallback={<div className="nc-view-loading" role="status" aria-live="polite">Cargando módulo…</div>}>
+          {renderView()}
+        </Suspense>
       </main>
 
       {/* Footer Flotante Sutil */}

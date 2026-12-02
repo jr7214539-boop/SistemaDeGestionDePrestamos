@@ -11881,3 +11881,102 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   width: 32px;
   height: 32px;
 }
+
+/* El tema claro usa verdes suaves en módulos; el dashboard conserva su diseño actual. */
+.app-shell.theme-light:not([data-view="dashboard"]) {
+  --nc-canvas: #edf5ef;
+  --nc-surface: #f8fcf8;
+  --nc-surface-solid: #f8fcf8;
+  --nc-surface-2: #e7f1e9;
+  --nc-surface-3: #d6e8dc;
+  --nc-border: #c7ddce;
+  --nc-ink: #173629;
+  --nc-muted: #617b6b;
+  background: var(--nc-canvas);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) > header {
+  background: color-mix(in srgb, var(--nc-canvas) 96%, transparent);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) .floating-navbar {
+  border-color: var(--nc-border);
+  background: var(--nc-surface);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) main {
+  color: var(--nc-ink);
+  background: var(--nc-canvas);
+  background-image: none;
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) main :is(section, article, div, form).bg-white.rounded-2xl,
+.app-shell.theme-light:not([data-view="dashboard"]) main .nc-module-header,
+.app-shell.theme-light:not([data-view="dashboard"]) main .nc-records {
+  border-color: var(--nc-border);
+  background-color: var(--nc-surface);
+  box-shadow: 0 10px 28px -24px rgba(23, 54, 41, .34);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) main .nc-records thead tr {
+  background: var(--nc-surface-2);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) main .nc-records tbody tr:hover {
+  background: color-mix(in srgb, var(--nc-surface-2) 70%, var(--nc-surface));
+}
+
+/* Los modales viven en un portal y necesitan recibir la misma paleta clara. */
+.sgp-theme-light .nc-modal-surface,
+.sgp-theme-light .nc-modal-header,
+.sgp-theme-light .nc-modal-content {
+  color: #173629;
+  border-color: #c7ddce !important;
+  background-color: #f8fcf8 !important;
+}
+
+.sgp-theme-light .nc-modal-header {
+  background-color: #e7f1e9 !important;
+}
+
+.sgp-theme-light .nc-modal-header h3 {
+  color: #173629 !important;
+}
+
+.sgp-theme-light .nc-modal-root :is(input, select, textarea) {
+  color: #173629 !important;
+  border-color: #c7ddce !important;
+  background-color: #edf5ef !important;
+}
+
+.sgp-theme-light .nc-modal-root :is(input, textarea)::placeholder {
+  color: #718779;
+}
+
+.sgp-theme-light .nc-consulta-hint,
+.sgp-theme-light .nc-consulta-table thead,
+.sgp-theme-light .nc-consulta-table th {
+  color: #526b5b !important;
+  border-color: #c7ddce !important;
+  background-color: #e7f1e9 !important;
+}
+
+.sgp-theme-light .nc-consulta-table {
+  border-color: #c7ddce !important;
+  background-color: #f8fcf8;
+}
+
+.sgp-theme-light .nc-consulta-table tbody,
+.sgp-theme-light .nc-consulta-table td {
+  color: #314b3c;
+  border-color: #d6e8dc !important;
+  background-color: #f8fcf8;
+}
+
+.nc-view-loading {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  color: var(--nc-muted, #617b6b);
+  font-size: .9rem;
+}
