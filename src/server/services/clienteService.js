@@ -9,7 +9,11 @@ export const clienteService = {
   async getAll({ search = '', estado = '', limit = 100 } = {}) {
     let query = `
       SELECT c.*, 
-             td.nombre as tipo_documento_nombre, 
+             CASE WHEN c.tipo_documento_id = 1 THEN CASE c.nacionalidad_id
+               WHEN 1 THEN 'Cédula dominicana' WHEN 2 THEN 'DNI español'
+               WHEN 3 THEN 'ID estatal / licencia' WHEN 4 THEN 'Cédula venezolana'
+               WHEN 5 THEN 'Cédula colombiana' ELSE 'Documento nacional' END
+               ELSE td.nombre END as tipo_documento_nombre,
              n.nombre as nacionalidad_nombre,
              g.nombres as garante_nombres,
              g.apellidos as garante_apellidos,
@@ -48,7 +52,11 @@ export const clienteService = {
   async getById(id, { includeGarante = true } = {}) {
     const cliente = await db.prepare(`
       SELECT c.*, 
-             td.nombre as tipo_documento_nombre, 
+             CASE WHEN c.tipo_documento_id = 1 THEN CASE c.nacionalidad_id
+               WHEN 1 THEN 'Cédula dominicana' WHEN 2 THEN 'DNI español'
+               WHEN 3 THEN 'ID estatal / licencia' WHEN 4 THEN 'Cédula venezolana'
+               WHEN 5 THEN 'Cédula colombiana' ELSE 'Documento nacional' END
+               ELSE td.nombre END as tipo_documento_nombre,
              n.nombre as nacionalidad_nombre
       FROM clientes c
       JOIN tipos_documento td ON c.tipo_documento_id = td.id
@@ -136,7 +144,7 @@ export const clienteService = {
       }
 
       // 1. Validar documento
-      const validDoc = validarDocumento(data.tipo_documento_id, data.numero_documento);
+      const validDoc = validarDocumento(data.tipo_documento_id, data.numero_documento, data.nacionalidad_id);
       if (!validDoc.valido) {
         throw new Error(validDoc.error);
       }

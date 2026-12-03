@@ -14,7 +14,7 @@ import NexoLogo from './components/NexoLogo';
 import SgpIcon from './components/SgpIcon';
 import { normalizeProfilePhoto } from './utils/profileAvatar';
 import { DashboardView } from './views/DashboardView';
-const ConsultasView = lazy(() => import('./views/ConsultasView'));
+const ConsultaCarteraView = lazy(() => import('./views/ConsultaCarteraView'));
 const ClientesView = lazy(() => import('./views/ClientesView').then(module => ({ default: module.ClientesView })));
 const AperturaPrestamosView = lazy(() => import('./views/AperturaPrestamosView').then(module => ({ default: module.AperturaPrestamosView })));
 const ReciboIngresosView = lazy(() => import('./views/ReciboIngresosView').then(module => ({ default: module.ReciboIngresosView })));
@@ -137,7 +137,7 @@ export function App() {
 
   // Lista de navegación según el rol del usuario
   const allNavItems = [
-    { id: 'dashboard', label: 'Resumen', icon: 'dashboard', roles: ['Administrador', 'Oficial', 'Cajero'] },
+    { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', roles: ['Administrador', 'Oficial', 'Cajero'] },
     { id: 'clientes', label: 'Clientes', icon: 'clients', roles: ['Administrador', 'Oficial'] },
     { id: 'apertura', label: 'Préstamos', icon: 'loans', roles: ['Administrador', 'Oficial'] },
     { id: 'recibos', label: 'Cobranza', icon: 'collections', roles: ['Administrador', 'Cajero'] },
@@ -164,7 +164,7 @@ export function App() {
         />
       );
     }
-    if (currentView === 'consultas') return <ConsultasView currentUser={currentUser} onNotify={addToast} onNavigate={navigateTo} onOpenContrato={setContratoModalData} />;
+    if (currentView === 'consultas') return <ConsultaCarteraView currentUser={currentUser} onNotify={addToast} />;
     if (currentView === 'clientes') return <ClientesView onNotify={addToast} initialClientId={navigationTarget?.view === 'clientes' ? navigationTarget.id : null} />;
     if (currentView === 'apertura') {
       return (
@@ -189,14 +189,15 @@ export function App() {
           ========================================================================= */}
       <header className="w-full no-print pt-3 sm:pt-4 pb-2 px-4 sm:px-6 lg:px-8">
         <div className="w-full mx-auto">
-          <div className="floating-navbar h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="floating-navbar relative h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
             {/* Brand: Nexo Crédito */}
             <button
               type="button"
               onClick={() => setCurrentView('dashboard')}
-              className="flex items-center space-x-3 shrink-0 text-left cursor-pointer group"
+              className="nc-header-brand relative flex flex-col items-center justify-center gap-0 shrink-0 text-left cursor-pointer group"
             >
-              <NexoLogo wordmark size={44} className="shrink-0 group-hover:scale-[1.03] transition-transform" />
+              <NexoLogo wordmark size={44} theme="dark" className="shrink-0 group-hover:scale-[1.03] transition-transform" />
+              <span className="nc-header-slogan">Gestión de préstamos</span>
             </button>
 
             {/* Enlaces de Navegación con Píldoras Circulares y Activo Luminoso */}

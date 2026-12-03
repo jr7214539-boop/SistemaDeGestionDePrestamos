@@ -356,12 +356,12 @@ Cajero: ${recibo.usuario_creacion || 'admin'}
 
                 {/* Cuotas Afectadas */}
                 {recibo.detalles && recibo.detalles.length > 0 && (
-                  <div className="py-2 border-b border-dashed border-slate-300 text-[10px]">
+                  <div className="nc-pos-affected py-2 border-b border-dashed border-slate-300 text-[10px]">
                     <p className="font-bold text-slate-700 uppercase mb-1">Cuotas Afectadas</p>
                     {recibo.detalles.map((d, i) => (
-                      <div key={i} className="flex justify-between text-slate-600">
-                        <span>Cuota #{d.numero_cuota} (Vence: {d.fecha_pago})</span>
-                        <span className="font-mono">{formatMoneda((d.capital_aplicado || 0) + (d.interes_aplicado || 0) + (d.seguro_aplicado || 0) + (d.mora_aplicada || 0))}</span>
+                      <div key={i} className="nc-pos-affected-row">
+                        <span className="nc-pos-affected-label"><strong>Cuota #{d.numero_cuota}</strong><small>Vence: {displayDate(d.fecha_pago)}</small></span>
+                        <strong className="nc-pos-affected-amount">{formatMoneda((d.capital_aplicado || 0) + (d.interes_aplicado || 0) + (d.seguro_aplicado || 0) + (d.mora_aplicada || 0))}</strong>
                       </div>
                     ))}
                   </div>

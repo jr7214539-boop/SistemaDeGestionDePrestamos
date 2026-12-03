@@ -207,14 +207,14 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
               <tbody>
                 {agendaCobros.slice(0, 6).map((item) => (
                   <tr key={`${item.prestamo_id}-${item.id}`}>
-                    <td><strong>{item.cliente_nombre_completo}</strong></td>
+                    <td><strong className="nc-person-name">{item.cliente_nombre_completo}</strong></td>
                     <td><code>{item.prestamo_numero || item.numero}</code></td>
                     <td>{formatFecha(item.fecha_pago)}</td>
                     <td><span className={dueStatusClass(item.estado_vencimiento || 'Vencida')}>{item.estado_vencimiento || 'Vencida'}</span></td>
                     <td className="is-numeric"><strong>{formatMoneda(item.monto_pendiente)}</strong></td>
                     <td>
                       {canCollect && (
-                        <button type="button" className="nc-row-action" onClick={() => onNavigate('recibos')} aria-label={`Registrar cobro de ${item.cliente_nombre_completo}`}>
+                        <button type="button" className="nc-row-action" onClick={() => onNavigate('recibos', item.prestamo_id)} aria-label={`Registrar cobro de ${item.cliente_nombre_completo}`}>
                           <ChevronRight />
                         </button>
                       )}
@@ -271,7 +271,7 @@ export function DashboardView({ onNavigate, onNotify, onOpenContrato, currentUse
                 {recentLoans.slice(0, 6).map((loan) => (
                   <tr key={loan.id}>
                     <td><code>{loan.numero}</code></td>
-                    <td><strong>{loan.cliente_nombre_completo}</strong></td>
+                    <td><strong className="nc-person-name">{loan.cliente_nombre_completo}</strong></td>
                     <td>{loan.tipo_prestamo_nombre}<small>{loan.tipo_amortizacion_nombre}</small></td>
                     <td className="is-numeric nc-loan-amount"><strong>{formatMoneda(loan.monto)}</strong></td>
                     <td><span className={loanStatusClass(loan.estado)}>{loan.estado}</span></td>

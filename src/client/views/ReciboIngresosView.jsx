@@ -20,6 +20,14 @@ import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { preventInvalidPositiveNumberKey } from '../utils/inputValidation';
 import { notifyQueryResult } from '../utils/feedback';
 
+const paymentMethodTone = method => {
+  const value = String(method || '').toLowerCase();
+  if (value.includes('transfer')) return 'is-transfer';
+  if (value.includes('cheque')) return 'is-check';
+  if (value.includes('tarjeta') || value.includes('crédito') || value.includes('debito') || value.includes('débito')) return 'is-card';
+  return 'is-cash';
+};
+
 export const ReciboIngresosView = ({ onNotify, initialLoanId }) => {
   const [editorOpen, setEditorOpen] = useState(false);
   const [receiptRows, setReceiptRows] = useState([]);
@@ -189,7 +197,7 @@ export const ReciboIngresosView = ({ onNotify, initialLoanId }) => {
       header: 'Cliente',
       render: (p) => (
         <div>
-          <span className="font-bold text-slate-900">{p.cliente_nombre_completo}</span>
+          <span className="nc-person-name">{p.cliente_nombre_completo}</span>
           <p className="text-[11px] text-slate-500 font-mono">{p.cliente_documento}</p>
         </div>
       )
@@ -219,11 +227,12 @@ export const ReciboIngresosView = ({ onNotify, initialLoanId }) => {
     <div className="space-y-6">
       <div className="nc-module-header bg-white p-5 rounded-2xl border border-slate-200 flex justify-between flex-wrap gap-3"><div><h2 className="text-xl font-bold">Cobranza</h2><p className="text-sm">Consulte los recibos o registre un nuevo cobro.</p></div><button className="nc-record-button" onClick={() => { setPrestamoSeleccionado(null); setMontoRecibido(''); setEditorOpen(true); }}>Nuevo cobro</button></div>
       <RecordTable rows={receiptRows} loading={loadingRows} onRefresh={refreshRows} onOpen={showReceipt} placeholder="Buscar recibo, cliente o préstamo" columns={[
-        { header: 'Recibo', accessor: 'numero' }, { header: 'Fecha', render: r => displayDate(r.fecha) }, { header: 'Cliente', accessor: 'cliente_nombre_completo' }, { header: 'Préstamo', accessor: 'prestamo_numero' }, { header: 'Monto', render: r => formatMoneda(r.monto_recibido) }, { header: 'Método', accessor: 'metodo_pago' }, { header: 'Acciones', render: r => <div className="flex gap-2"><button className="nc-record-button" onClick={() => showReceipt(r)}>Ver recibo</button><button className="nc-record-button" onClick={() => loadPrestamoDetalle(r.prestamo_id)}>Ver préstamo / cobrar</button></div> }
+        { header: 'Recibo', accessor: 'numero', className: 'font-mono' }, { header: 'Fecha', render: r => displayDate(r.fecha) }, { header: 'Cliente', render: r => <strong className="nc-person-name">{r.cliente_nombre_completo}</strong> }, { header: 'Préstamo', accessor: 'prestamo_numero', className: 'font-mono' }, { header: 'Monto', render: r => <strong className="font-mono">{formatMoneda(r.monto_recibido)}</strong> }, { header: 'Método', render: r => <span className={`nc-payment-method ${paymentMethodTone(r.metodo_pago)}`}>{r.metodo_pago}</span> }, { header: 'Acciones', render: r => <div className="nc-record-row-actions"><button type="button" className="nc-record-icon-button" onClick={() => showReceipt(r)} title="Ver recibo" aria-label={`Ver recibo ${r.numero}`}><Receipt size={16} aria-hidden="true" /></button><button type="button" className="nc-record-icon-button" onClick={() => loadPrestamoDetalle(r.prestamo_id)} title="Ver préstamo y cobrar" aria-label={`Ver préstamo ${r.prestamo_numero} y cobrar`}><CreditCard size={16} aria-hidden="true" /></button></div> }
       ]} />
       <Modal isOpen={editorOpen} onClose={() => { if (!isApplyingPayment) setEditorOpen(false); }} title="Registrar cobro" maxWidth="max-w-6xl">
+        <div className="nc-payment-editor-layout">
         {/* Header Bar */}
-        <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="nc-payment-editor-header nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
           <div>
             <div className="flex items-center space-x-2">
               <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
@@ -248,7 +257,7 @@ export const ReciboIngresosView = ({ onNotify, initialLoanId }) => {
 
         {/* Selected Loan Overview Card */}
         {prestamoSeleccionado ? (
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+          <div className="nc-payment-loan-panel bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
               <div>
                 <div className="flex items-center space-x-2">
@@ -280,7 +289,7 @@ export const ReciboIngresosView = ({ onNotify, initialLoanId }) => {
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                <div className="nc-loan-mora-summary p-3 rounded-xl bg-amber-50/70 border border-amber-200">
                   <span className="text-amber-800 block text-[10px] uppercase font-bold">Mora Acumulada</span>
                   <span className={`font-mono font-extrabold text-sm ${prestamoSeleccionado.mora_pendiente > 0 ? 'text-amber-700' : 'text-slate-600'
                     }`}>
@@ -614,7 +623,7 @@ export const ReciboIngresosView = ({ onNotify, initialLoanId }) => {
             </button>
           </div>
         )}
-
+        </div>
       </Modal>
       {/* Modal de Consulta de Préstamos */}
       <ModalDeConsulta

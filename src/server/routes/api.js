@@ -565,9 +565,18 @@ router.patch('/tipos-prestamo/:id/estado', requireRole('Administrador', 'Oficial
 // -------------------------------------------------------------
 router.get('/prestamos', requireAuth, async (req, res) => {
   try {
-    const { search, estado, cliente_id, limit } = req.query;
+    const { search, estado, cliente_id, tipo_prestamo_id, fecha_desde, fecha_hasta, limit } = req.query;
+    for (const [label, date] of [['fecha_desde', fecha_desde], ['fecha_hasta', fecha_hasta]]) {
+      if (date && fieldError(date, 'date')) return res.status(400).json({ success: false, error: `${label} no es válida.` });
+    }
+    if (fecha_desde && fecha_hasta && fecha_desde > fecha_hasta) {
+      return res.status(400).json({ success: false, error: 'La fecha inicial no puede ser posterior a la fecha final.' });
+    }
+    if (tipo_prestamo_id && (!/^\d+$/.test(tipo_prestamo_id) || Number(tipo_prestamo_id) < 1)) {
+      return res.status(400).json({ success: false, error: 'El tipo de préstamo no es válido.' });
+    }
     const estadoVisible = req.user.rol === 'Cajero' ? 'Activo' : estado;
-    const list = await prestamoService.getAll({ search, estado: estadoVisible, cliente_id, limit: limit ? Number(limit) : 100 });
+    const list = await prestamoService.getAll({ search, estado: estadoVisible, cliente_id, tipo_prestamo_id, fecha_desde, fecha_hasta, limit: limit ? Number(limit) : 100 });
     res.json({ success: true, data: list });
   } catch (error) {
     return internalError(res, error);

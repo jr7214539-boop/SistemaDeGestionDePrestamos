@@ -1,19 +1,48 @@
 // Reglas compartidas por los formularios y la API. No consultan el padrón JCE/DGII.
 export const digits = value => String(value ?? '').replace(/\D/g, '');
 export const todayISO = (value = new Date()) => new Date(value).toLocaleDateString('en-CA', { timeZone: 'America/Santo_Domingo' });
-export function formatDocument(value, type = 1) {
+export function documentProfile(type = 1, nationalityId = 1) {
+  if (Number(type) !== 1) return Number(type) === 3 ? 'passport' : Number(type) === 2 ? 'rnc' : 'unknown';
+  return ({ 1: 'dominican-id', 2: 'spanish-dni', 3: 'us-state-id', 4: 'venezuelan-id', 5: 'colombian-id' })[Number(nationalityId)] || 'dominican-id';
+}
+
+export function formatDocument(value, type = 1, nationalityId = 1) {
   const id = Number(type);
   if (id === 3) return String(value).replace(/[^a-zA-Z0-9-]/g, '').slice(0, 30).toUpperCase();
+  const profile = documentProfile(id, nationalityId);
+  if (profile === 'spanish-dni') return String(value).replace(/[^a-zA-Z0-9]/g, '').slice(0, 9).toUpperCase();
+  if (profile === 'us-state-id') return String(value).replace(/[^a-zA-Z0-9-]/g, '').slice(0, 30).toUpperCase();
+  if (profile === 'venezuelan-id') {
+    const number = digits(value).slice(0, 9);
+    return number ? `V-${number}` : '';
+  }
+  if (profile === 'colombian-id') return digits(value).slice(0, 10);
   const number = digits(value).slice(0, 11);
   const groups = id === 2 && number.length <= 9 ? [1, 2, 5, 1] : [3, 7, 1];
   let offset = 0;
   return groups.map(length => { const part = number.slice(offset, offset + length); offset += length; return part; }).filter(Boolean).join('-');
 }
-export function documentError(value, type) {
+export function documentError(value, type, nationalityId = 1) {
   const text = String(value ?? '').trim();
   if (!text) return 'Ingrese el número de documento.';
   const id = Number(type);
   if (id === 3) return /^[A-Za-z0-9][A-Za-z0-9-]{5,29}$/.test(text) ? '' : 'Pasaporte: entre 6 y 30 letras o números; solo se admite el guion como separador.';
+  const profile = documentProfile(id, nationalityId);
+  if (id === 1 && profile === 'spanish-dni') {
+    const match = /^(\d{8})([A-Z])$/.exec(text.toUpperCase());
+    if (!match) return 'DNI español: escriba 8 números y una letra, por ejemplo 12345678Z.';
+    const control = 'TRWAGMYFPDXBNJZSQVHLCKE'[Number(match[1]) % 23];
+    return match[2] === control ? '' : 'La letra de control del DNI no corresponde al número.';
+  }
+  if (id === 1 && profile === 'us-state-id') {
+    return /^[A-Za-z0-9][A-Za-z0-9-]{3,29}$/.test(text) ? '' : 'ID estatal o licencia: ingrese entre 4 y 30 letras o números tal como aparece en el documento.';
+  }
+  if (id === 1 && profile === 'venezuelan-id') {
+    return /^V-?\d{6,9}$/i.test(text) ? '' : 'Cédula venezolana: use V seguida de 6 a 9 números, por ejemplo V-34586317.';
+  }
+  if (id === 1 && profile === 'colombian-id') {
+    return /^\d{6,10}$/.test(text) ? '' : 'Cédula colombiana: ingrese entre 6 y 10 números, sin separadores.';
+  }
   const valid = id === 1 ? /^(\d{11}|\d{3}-\d{7}-\d)$/ : /^(\d{9}|\d-\d{2}-\d{5}-\d|\d{11}|\d{3}-\d{7}-\d)$/;
   if (![1, 2].includes(id)) return 'Seleccione un tipo de documento válido.';
   if (!valid.test(text)) return id === 1 ? 'La cédula debe tener 11 dígitos: 000-0000000-0.' : 'RNC: 9 dígitos; para personas físicas, la cédula de 11 dígitos.';
@@ -28,10 +57,10 @@ export function formatPhone(value) {
   const number = digits(value).slice(0, 10);
   return [number.slice(0, 3), number.slice(3, 6), number.slice(6, 10)].filter(Boolean).join('-');
 }
-export function fieldError(value, rule = 'text', { required = false, min, max, minLength, maxLength, documentType } = {}) {
+export function fieldError(value, rule = 'text', { required = false, min, max, minLength, maxLength, documentType, documentNationality } = {}) {
   const text = String(value ?? '').trim();
   if (!text) return required ? 'Este campo es obligatorio.' : '';
-  if (rule === 'document') return documentError(text, documentType);
+  if (rule === 'document') return documentError(text, documentType, documentNationality);
   if (rule === 'phone') return phoneError(text);
   if (rule === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'Ingrese un correo válido, por ejemplo nombre@dominio.com.';
   if (rule === 'name' && !/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u.test(text)) return 'Solo se admiten letras, espacios, tildes, apóstrofos, puntos y guiones.';
@@ -68,7 +97,7 @@ export function clientErrors(data) {
     if (data[key] !== undefined && (!Array.isArray(data[key]) || data[key].some(item => !item || typeof item !== 'object' || Array.isArray(item)))) return { [key]: 'La lista de datos no tiene un formato válido.' };
   }
   const add = (path, value, rule, options) => { const error = fieldError(value, rule, options); if (error) errors[path] = error; };
-  add('numero_documento', data.numero_documento, 'document', { required: true, documentType: data.tipo_documento_id });
+  add('numero_documento', data.numero_documento, 'document', { required: true, documentType: data.tipo_documento_id, documentNationality: data.nacionalidad_id });
   for (const key of ['nombres', 'apellidos']) add(key, data[key], 'name', { required: true, maxLength: 100 });
   add('fecha_nacimiento', data.fecha_nacimiento, 'birthDate', { required: true });
   add('direccion', data.direccion, 'text', { required: true, maxLength: 1000 });

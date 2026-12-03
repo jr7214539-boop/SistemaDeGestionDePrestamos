@@ -387,7 +387,7 @@ export const prestamoService = {
   /**
    * Lista préstamos con filtros para consultas y modales
    */
-  async getAll({ search = '', estado = '', cliente_id = null, limit = 100 } = {}) {
+  async getAll({ search = '', estado = '', cliente_id = null, tipo_prestamo_id = null, fecha_desde = '', fecha_hasta = '', limit = 100 } = {}) {
     let query = `
       SELECT p.*,
              c.nombres || ' ' || c.apellidos as cliente_nombre_completo,
@@ -411,8 +411,8 @@ export const prestamoService = {
 
     if (search.trim()) {
       const term = `%${search.trim()}%`;
-      query += ` AND (p.numero LIKE ? OR c.numero_documento LIKE ? OR c.nombres LIKE ? OR c.apellidos LIKE ?)`;
-      params.push(term, term, term, term);
+      query += ` AND (p.numero LIKE ? OR c.numero_documento LIKE ? OR c.nombres LIKE ? OR c.apellidos LIKE ? OR (c.nombres || ' ' || c.apellidos) LIKE ?)`;
+      params.push(term, term, term, term, term);
     }
 
     if (estado) {
@@ -423,6 +423,21 @@ export const prestamoService = {
     if (cliente_id) {
       query += ` AND p.cliente_id = ?`;
       params.push(cliente_id);
+    }
+
+    if (tipo_prestamo_id) {
+      query += ` AND p.tipo_prestamo_id = ?`;
+      params.push(tipo_prestamo_id);
+    }
+
+    if (fecha_desde) {
+      query += ` AND p.fecha_apertura >= ?`;
+      params.push(fecha_desde);
+    }
+
+    if (fecha_hasta) {
+      query += ` AND p.fecha_apertura <= ?`;
+      params.push(fecha_hasta);
     }
 
     query += ` ORDER BY p.id DESC LIMIT ?`;

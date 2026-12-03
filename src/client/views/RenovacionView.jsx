@@ -262,7 +262,7 @@ export const RenovacionView = ({ onNotify, initialClientId }) => {
       header: 'Cliente',
       render: (c) => (
         <div>
-          <span className="font-bold text-slate-900">{c.nombres} {c.apellidos}</span>
+          <span className="nc-person-name">{c.nombres} {c.apellidos}</span>
           <p className="text-[11px] text-slate-500">{c.correo || 'Sin correo'}</p>
         </div>
       )
@@ -395,8 +395,8 @@ export const RenovacionView = ({ onNotify, initialClientId }) => {
                 return (
                   <div
                     key={p.id}
-                    className={`p-4 rounded-xl border transition-all ${isSelected
-                        ? 'border-emerald-700 bg-emerald-50/50 ring-1 ring-emerald-600/15'
+                    className={`nc-renewal-loan-row p-4 rounded-xl border transition-all ${isSelected
+                        ? 'is-selected border-emerald-700 bg-emerald-50 ring-1 ring-emerald-600/15'
                         : 'border-slate-200 hover:bg-slate-50/60'
                       }`}
                   >
@@ -422,11 +422,11 @@ export const RenovacionView = ({ onNotify, initialClientId }) => {
 
                       {/* 3 Balance Bases Selector */}
                       {isSelected ? (
-                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <div className="nc-renewal-balance-options flex flex-wrap items-center gap-3 text-xs">
                           {/* Base 1: Solo Capital */}
-                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'capital_pendiente'
-                              ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
-                              : 'border-slate-200 bg-white/50 text-slate-600'
+                          <label className={`nc-renewal-balance-option cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'capital_pendiente'
+                              ? 'is-selected border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
+                              : 'border-slate-200 bg-white text-slate-600'
                             }`}>
                             <input
                               type="radio"
@@ -436,14 +436,14 @@ export const RenovacionView = ({ onNotify, initialClientId }) => {
                               onChange={() => handleChangeLoanBase(p.id, 'capital_pendiente')}
                               className="sr-only"
                             />
-                            <span className="block text-[10px] text-slate-400 font-normal">Base 1: Capital Pendiente</span>
+                            <span className="nc-renewal-balance-label block text-[10px] text-slate-400 font-normal">Base 1: Capital Pendiente</span>
                             <span className="font-mono">{formatMoneda(p.bases_saldo.capital_pendiente)}</span>
                           </label>
 
                           {/* Base 2: Balance a la Fecha */}
-                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'balance_fecha'
-                              ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
-                              : 'border-slate-200 bg-white/50 text-slate-600'
+                          <label className={`nc-renewal-balance-option cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'balance_fecha'
+                              ? 'is-selected border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
+                              : 'border-slate-200 bg-white text-slate-600'
                             }`}>
                             <input
                               type="radio"
@@ -453,14 +453,14 @@ export const RenovacionView = ({ onNotify, initialClientId }) => {
                               onChange={() => handleChangeLoanBase(p.id, 'balance_fecha')}
                               className="sr-only"
                             />
-                            <span className="block text-[10px] text-slate-400 font-normal">Base 2: Exigible a la Fecha</span>
+                            <span className="nc-renewal-balance-label block text-[10px] text-slate-400 font-normal">Base 2: Exigible a la Fecha</span>
                             <span className="font-mono">{formatMoneda(p.bases_saldo.balance_fecha)}</span>
                           </label>
 
                           {/* Base 3: Balance General */}
-                          <label className={`cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'balance_general'
-                              ? 'border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
-                              : 'border-slate-200 bg-white/50 text-slate-600'
+                          <label className={`nc-renewal-balance-option cursor-pointer p-2.5 rounded-lg border transition-all ${baseActual === 'balance_general'
+                              ? 'is-selected border-emerald-700 bg-white font-bold text-emerald-950 shadow-xs'
+                              : 'border-slate-200 bg-white text-slate-600'
                             }`}>
                             <input
                               type="radio"
@@ -470,7 +470,7 @@ export const RenovacionView = ({ onNotify, initialClientId }) => {
                               onChange={() => handleChangeLoanBase(p.id, 'balance_general')}
                               className="sr-only"
                             />
-                            <span className="block text-[10px] text-slate-400 font-normal">Base 3: Balance General</span>
+                            <span className="nc-renewal-balance-label block text-[10px] text-slate-400 font-normal">Base 3: Balance General</span>
                             <span className="font-mono">{formatMoneda(p.bases_saldo.balance_general)}</span>
                           </label>
                         </div>

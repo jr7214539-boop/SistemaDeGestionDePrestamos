@@ -423,7 +423,7 @@ export const CajaView = ({ onNotify, currentUser }) => {
                   <tr key={r.id} className="hover:bg-slate-50/80">
                     <td className="py-2 px-3 font-mono font-bold text-slate-900">{r.numero}</td>
                     <td className="py-2 px-3">
-                      <span className="font-semibold text-slate-800">{r.cliente_nombre_completo}</span>
+                      <span className="nc-person-name">{r.cliente_nombre_completo}</span>
                     </td>
                     <td className="py-2 px-3 font-mono text-slate-600">{r.prestamo_numero}</td>
                     <td className="py-2 px-3">

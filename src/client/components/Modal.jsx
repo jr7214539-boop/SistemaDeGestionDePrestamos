@@ -5,6 +5,11 @@ import { X } from 'lucide-react';
 export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl', printable = false }) {
   const surfaceRef = useRef(null);
   const titleId = useId();
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -18,7 +23,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl'
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === 'Tab' && surface) {
@@ -41,7 +46,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl'
       window.removeEventListener('keydown', handleKeyDown);
       previousActive?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

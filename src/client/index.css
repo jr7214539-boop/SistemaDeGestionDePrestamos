@@ -5,6 +5,7 @@
   border: 0;
 }
 
+
 .cliente-map-marker {
   position: relative;
   display: block;
@@ -149,9 +150,9 @@
 }
 
 .badge-saldado {
-  background: rgba(13, 148, 136, 0.1);
-  color: #0f766e;
-  border: 1px solid rgba(13, 148, 136, 0.25);
+  background: rgba(100, 116, 139, 0.1);
+  color: #526157;
+  border: 1px solid rgba(100, 116, 139, 0.24);
 }
 
 /* Pulido de dashboard y shell: contraste, cifras tabulares y foco visible. */
@@ -2260,6 +2261,113 @@ textarea:focus-visible {
   }
 }
 
+/* El modal se monta en document.body; usa la clase global del tema y no .app-shell. */
+.sgp-theme-dark .nc-modal-root .nc-loan-detail-summary {
+  border-color: #293d34;
+  background: #17251f;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-detail-person {
+  border-color: #293d34;
+}
+
+.sgp-theme-dark .nc-modal-root :is(.nc-loan-detail-person p, .nc-loan-detail-metrics strong) {
+  color: #f2f5f1;
+}
+
+.sgp-theme-dark .nc-modal-root :is(.nc-loan-detail-kicker, .nc-loan-detail-metrics span, .nc-loan-installments-heading>span) {
+  color: #a9b8b0;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-detail-metrics>div+div {
+  border-color: #293d34;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-installments-heading h4 {
+  color: #f2f5f1;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-installments-frame {
+  border-color: #293d34;
+  background: #121816;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-installments-table th {
+  color: #b8c8bf;
+  border-color: #293d34;
+  background: #1b3229;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-installments-table td {
+  color: #d0ddd5;
+  border-bottom: 1px solid #27342f !important;
+  background: #121816;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-installments-table tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-installments-table tbody tr:hover td {
+  background: #1a2922;
+}
+
+.nc-loan-detail-toolbar .nc-loan-action {
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.nc-loan-detail-toolbar .nc-loan-action--detail {
+  color: #b9c7c0;
+  border-color: #34463e;
+  background: #17201d;
+}
+
+.nc-loan-detail-toolbar .nc-loan-action--detail:hover {
+  color: #f1f5f2;
+  background: #202b26;
+}
+
+.nc-loan-detail-toolbar .nc-loan-action--primary {
+  color: #f4faf6;
+  border-color: #276b54;
+  background: #1c6049;
+}
+
+.nc-loan-detail-toolbar .nc-loan-action--primary:hover {
+  background: #24765a;
+}
+
+.nc-loan-detail-toolbar .nc-loan-action--secondary {
+  color: #b9c7c0;
+  border-color: #34463e;
+  background: #17201d;
+}
+
+.nc-loan-detail-toolbar .nc-loan-action--secondary:hover {
+  color: #f1f5f2;
+  border-color: #4b6659;
+  background: #202b26;
+}
+
+.sgp-theme-light .nc-modal-root .nc-loan-detail-toolbar .nc-loan-action--detail,
+.sgp-theme-light .nc-modal-root .nc-loan-detail-toolbar .nc-loan-action--secondary {
+  color: #28624f;
+  border-color: #c7ddce;
+  background: #f3f8f4;
+}
+
+.sgp-theme-light .nc-modal-root .nc-loan-detail-toolbar .nc-loan-action--detail:hover,
+.sgp-theme-light .nc-modal-root .nc-loan-detail-toolbar .nc-loan-action--secondary:hover {
+  background: #e7f1e9;
+}
+
 /* Sistema visual interior: continuidad directa con la portada pública. */
 .app-shell {
   --nc-accent: #c8ff5a;
@@ -3326,11 +3434,18 @@ textarea:focus-visible {
   box-shadow: 0 0 18px -10px rgba(244, 63, 94, .68);
 }
 
-.app-shell :is(.badge-saldado, .bg-teal-50.text-teal-700) {
+.app-shell .bg-teal-50.text-teal-700 {
   border-color: #99f6e4;
   color: #0f766e;
   background: rgba(240, 253, 250, .94);
   box-shadow: 0 0 18px -10px rgba(20, 184, 166, .7);
+}
+
+.app-shell .badge-saldado {
+  border-color: #d0d9d2;
+  color: #526157;
+  background: #eff2ef;
+  box-shadow: none;
 }
 
 /* Modales y capas flotantes. */
@@ -4143,6 +4258,20 @@ textarea:focus-visible {
   color: var(--login-ink);
   font-size: 15px;
 }
+.nc-login-site .nc-login-input input:hover,
+.nc-login-site .nc-login-input input:focus {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.nc-login-site .nc-login-input input:focus-visible { outline: 0 !important; }
+.nc-login-site .nc-login-input:focus-within > svg,
+.nc-login-site .nc-login-input:focus-within > button { color: #08795d !important; }
+.nc-login-site .nc-login-input input { caret-color: #08795d; }
+.nc-login-site.is-dark .nc-login-input:focus-within > svg,
+.nc-login-site.is-dark .nc-login-input:focus-within > button { color: #70c6a1 !important; }
+.nc-login-site.is-dark .nc-login-input input { caret-color: #70c6a1; }
 
 .nc-login-site .nc-public-brand small {
   color: var(--login-muted);
@@ -6302,9 +6431,15 @@ textarea:focus-visible {
 }
 
 .app-shell .badge-saldado {
-  border-color: #b6ddd7;
-  color: #176d65;
-  background: #edf7f5;
+  border-color: #d0d9d2;
+  color: #526157;
+  background: #eff2ef;
+}
+
+.app-shell.theme-dark .badge-saldado {
+  border-color: #46544b;
+  color: #c8d2cb;
+  background: #27312b;
 }
 
 .app-shell main .nc-module-header {
@@ -9861,6 +9996,39 @@ textarea:focus-visible {
   color: #1f2937 !important;
 }
 
+.nc-pos-affected-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 2px 0;
+  color: #4b5563;
+}
+
+.nc-pos-affected-label {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.nc-pos-affected-label strong {
+  color: #374151;
+  font-weight: 600;
+}
+
+.nc-pos-affected-label small {
+  color: #6b7280;
+  font: inherit;
+}
+
+.nc-pos-affected-amount {
+  justify-self: end;
+  white-space: nowrap;
+  color: #1f2937;
+  font-weight: 600;
+  text-align: right;
+}
+
 .nc-receipt-a4 :is(.text-slate-900) {
   color: #0f172a !important;
 }
@@ -11053,26 +11221,96 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
 
 /* La marca conserva el blanco y verde originales en ambos temas. */
 .nexo-logo {
-  color: #fff;
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  width: var(--nexo-width-light);
   background: transparent !important;
   flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.nexo-logo__image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: var(--nexo-image-width-light);
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+  user-select: none;
+  pointer-events: none;
+}
+
+.nexo-logo__image--dark {
+  display: none;
 }
 
 .nexo-logo--full {
-  width: 207px !important;
-  height: 44px !important;
+  top: 10px;
+}
+
+/* Centra la marca dentro de la barra y corrige el desplazamiento vertical del wordmark. */
+.app-shell > header .nc-header-brand .nexo-logo--full {
+  top: 0;
+}
+
+.app-shell > header .nc-header-slogan {
+  margin-top: -2px;
+  color: rgba(232, 244, 237, .76);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: .09em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .is-dark .nexo-logo,
 .theme-dark .nexo-logo,
 .sgp-theme-dark .nexo-logo {
-  color: #fff !important;
+  width: var(--nexo-width-dark);
+}
+
+.is-dark .nexo-logo__image--dark,
+.theme-dark .nexo-logo__image--dark,
+.sgp-theme-dark .nexo-logo__image--dark {
+  width: var(--nexo-image-width-dark);
+}
+
+.is-dark .nexo-logo__image--light,
+.theme-dark .nexo-logo__image--light,
+.sgp-theme-dark .nexo-logo__image--light {
+  display: none;
+}
+
+.is-dark .nexo-logo__image--dark,
+.theme-dark .nexo-logo__image--dark,
+.sgp-theme-dark .nexo-logo__image--dark {
+  display: block;
 }
 
 .nc-receipt-a4 .nexo-logo,
 .nc-receipt-pos .nexo-logo,
 .legal-document-page .nexo-logo {
   color: #fff !important;
+}
+
+.nc-receipt-pos .nexo-logo__image--light {
+  display: none;
+}
+
+.nc-receipt-pos .nexo-logo__image--dark {
+  display: block;
+}
+
+.nc-receipt-pos .nexo-logo {
+  width: var(--nexo-width-dark);
+}
+
+.nc-receipt-pos .nexo-logo__image--dark {
+  width: var(--nexo-image-width-dark);
 }
 
 @media print {
@@ -11116,6 +11354,12 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   font-size: 13px;
   line-height: 1.45;
   pointer-events: auto;
+  animation: nc-notice-enter 220ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes nc-notice-enter {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .nc-notice>svg {
@@ -11141,6 +11385,10 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
 
 .nc-notice--success {
   border-left: 4px solid #16805a;
+}
+
+.nc-notice--query {
+  border-left: 4px solid #2874a6;
 }
 
 .sgp-theme-dark .nc-notice {
@@ -11189,6 +11437,68 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   cursor: default;
 }
 
+.nc-records-table-frame {
+  border: 1px solid #e1eae3;
+  border-radius: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.nc-records-table-frame::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.nc-records-table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+
+.nc-records-table thead th {
+  border: 0;
+  border-bottom: 1px solid #dce7df;
+  color: #617b6b;
+  background: #edf3ee;
+}
+
+.nc-records-table thead th:first-child {
+  border-top-left-radius: 12px;
+}
+
+.nc-records-table thead th:last-child {
+  border-top-right-radius: 12px;
+  background-clip: padding-box;
+}
+
+.nc-records-table tbody tr {
+  border: 0;
+}
+
+.nc-records-table tbody td {
+  border-bottom: 1px solid #e1eae3;
+  background: #fffefa;
+  transition: background-color 150ms ease;
+}
+
+.nc-records-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.nc-records-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 12px;
+}
+
+.nc-records-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 12px;
+  background-clip: padding-box;
+}
+
+.nc-records-table tbody tr:hover td {
+  background: #f0f6f1;
+}
+
 .nc-records tbody tr:hover {
   background: rgba(121, 216, 107, .08);
 }
@@ -11215,6 +11525,55 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
 .theme-dark .nc-records :is(th, td) {
   background-color: transparent;
   color: inherit;
+}
+
+.app-shell.theme-dark main .nc-records-table thead th {
+  color: #9caaa4;
+  border-color: #26332e;
+  background: #18211e;
+}
+
+.app-shell.theme-dark main .nc-records-table thead th:last-child {
+  background: #18211e;
+}
+
+.app-shell.theme-dark main .nc-records-table tbody td {
+  color: #aab7b1;
+  border-color: #26332e;
+  background: #121816;
+}
+
+.app-shell.theme-dark main .nc-records-table tbody tr:hover td {
+  color: #f2f5f1;
+  background: #1a2420 !important;
+}
+
+.app-shell.theme-dark main .nc-records-table-frame {
+  border: 1px solid #26332e !important;
+  border-radius: 14px;
+  background: #121816;
+}
+
+.app-shell.theme-dark:not([data-view="dashboard"]) main .nc-data-table thead,
+.app-shell.theme-dark:not([data-view="dashboard"]) main .nc-data-table th {
+  color: #9caaa4;
+  border-color: #26332e !important;
+  background: #18211e !important;
+}
+
+.app-shell.theme-dark:not([data-view="dashboard"]) main .nc-data-table td {
+  color: #aab7b1;
+  border-color: #26332e !important;
+  background: #121816;
+}
+
+.app-shell.theme-dark:not([data-view="dashboard"]) main .nc-data-table td strong {
+  color: #f2f5f1;
+}
+
+.app-shell.theme-dark:not([data-view="dashboard"]) main .nc-data-table tbody tr:hover td {
+  color: #f2f5f1;
+  background: #1a2420 !important;
 }
 
 .theme-dark .nc-records input,
@@ -11679,6 +12038,14 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   animation: nc-success-check 600ms 120ms cubic-bezier(.2, .8, .2, 1) both;
 }
 
+.nc-success-alert-icon svg circle,
+.nc-success-alert-icon svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .nc-success-alert-icon svg circle {
   stroke-dasharray: 150;
   stroke-dashoffset: 150;
@@ -11863,17 +12230,320 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: 5px;
   width: max-content;
-  min-width: 250px;
+  min-width: 0;
 }
 
-.nc-loan-actions .nc-record-button {
+.nc-loan-actions .nc-loan-action {
   flex: 0 0 auto;
-  min-height: 34px;
-  padding: 7px 9px;
-  font-size: 0.74rem;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.nc-loan-actions .nc-loan-action--detail {
+  color: #9aa8a2;
+  background: transparent;
+}
+
+.nc-loan-actions .nc-loan-action--detail:hover {
+  color: #e2ebe6;
+  background: #1a2420;
+}
+
+.nc-loan-actions .nc-loan-action--primary {
+  color: #f4faf6;
+  border-color: #276b54;
+  background: #1c6049;
+}
+
+.nc-loan-actions .nc-loan-action--primary:hover {
+  border-color: #338565;
+  background: #24765a;
+}
+
+.nc-loan-actions .nc-loan-action--secondary {
+  color: #b3c6bd;
+  border-color: #34463e;
+  background: #17201d;
+}
+
+.nc-loan-actions .nc-loan-action--secondary:hover {
+  color: #e5efe9;
+  border-color: #4b6659;
+  background: #202b26;
+}
+
+.app-shell.theme-light .nc-loan-actions .nc-loan-action--detail {
+  color: #587064;
+}
+
+.app-shell.theme-light .nc-loan-actions .nc-loan-action--detail:hover {
+  color: #173629;
+  background: #e7f1e9;
+}
+
+.app-shell.theme-light .nc-loan-actions .nc-loan-action--secondary {
+  color: #28624f;
+  border-color: #c7ddce;
+  background: #f3f8f4;
+}
+
+.app-shell.theme-light .nc-loan-actions .nc-loan-action--secondary:hover {
+  background: #e7f1e9;
+}
+
+.nc-loan-detail {
+  display: grid;
+  gap: 18px;
+}
+
+.nc-loan-detail-summary {
+  overflow: hidden;
+  border: 1px solid #dce7df;
+  border-radius: 14px;
+  background: #f7faf7;
+}
+
+.nc-loan-detail-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #dce7df;
+}
+
+.nc-loan-detail-kicker,
+.nc-loan-detail-metrics span {
+  display: block;
+  color: #718078;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.nc-loan-detail-person p {
+  margin: 4px 0 0;
+  color: #17241e;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.nc-loan-detail-status,
+.nc-installment-status {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.nc-loan-detail-status.is-active,
+.nc-installment-status.is-paid {
+  color: #176448;
+  border-color: #b8dfc9;
+  background: #e6f4eb;
+}
+
+.nc-loan-detail-status.is-closed,
+.nc-installment-status.is-pending {
+  color: #65736b;
+  border-color: #d8e0da;
+  background: #eef2ee;
+}
+
+.nc-installment-status.is-overdue {
+  color: #a63d4c;
+  border-color: #f0c7ce;
+  background: #fbebee;
+}
+
+.nc-loan-detail-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.nc-loan-detail-metrics>div {
+  padding: 13px 18px 15px;
+}
+
+.nc-loan-detail-metrics>div+div {
+  border-left: 1px solid #dce7df;
+}
+
+.nc-loan-detail-metrics strong {
+  display: block;
+  margin-top: 6px;
+  color: #17241e;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.nc-loan-detail-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+}
+
+.nc-loan-installments-section {
+  min-width: 0;
+}
+
+.nc-loan-installments-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 0 10px;
+}
+
+.nc-loan-installments-heading h4 {
+  margin: 0;
+  color: #26362f;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.nc-loan-installments-heading>span {
+  color: #718078;
+  font-size: 11px;
+}
+
+.nc-loan-installments-frame {
+  overflow-x: auto;
+  border: 1px solid #dce7df;
+  border-radius: 12px;
+}
+
+.nc-loan-installments-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.nc-loan-installments-table th {
+  padding: 11px 13px;
+  color: #61756a;
+  border-bottom: 1px solid #dce7df;
+  background: #edf3ee;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nc-loan-installments-table td {
+  padding: 11px 13px;
+  color: #405047;
+  border-bottom: 1px solid #ebece7;
+  white-space: nowrap;
+}
+
+.nc-loan-installments-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.nc-loan-installments-table tbody tr:hover td {
+  background: #f4f8f4;
+}
+
+.app-shell.theme-dark .nc-loan-detail-summary {
+  border-color: #26332e;
+  background: #121816;
+}
+
+.app-shell.theme-dark .nc-loan-detail-person {
+  border-color: #26332e;
+}
+
+.app-shell.theme-dark :is(.nc-loan-detail-person p, .nc-loan-detail-metrics strong) {
+  color: #f2f5f1;
+}
+
+.app-shell.theme-dark :is(.nc-loan-detail-kicker, .nc-loan-detail-metrics span, .nc-loan-installments-heading>span) {
+  color: #9caaa4;
+}
+
+.app-shell.theme-dark .nc-loan-detail-metrics>div+div {
+  border-color: #26332e;
+}
+
+.app-shell.theme-dark .nc-loan-detail-status.is-active,
+.app-shell.theme-dark .nc-installment-status.is-paid {
+  color: #9bdcc1;
+  border-color: #28523f;
+  background: #173127;
+}
+
+.app-shell.theme-dark .nc-loan-detail-status.is-closed,
+.app-shell.theme-dark .nc-installment-status.is-pending {
+  color: #bac5bf;
+  border-color: #34413a;
+  background: #1a211e;
+}
+
+.app-shell.theme-dark .nc-installment-status.is-overdue {
+  color: #f0a0ad;
+  border-color: #60323b;
+  background: #321c22;
+}
+
+.app-shell.theme-dark .nc-loan-installments-heading h4 {
+  color: #f2f5f1;
+}
+
+.app-shell.theme-dark .nc-loan-installments-frame {
+  border-color: #26332e;
+  background: #121816;
+}
+
+.app-shell.theme-dark .nc-loan-installments-table th {
+  color: #9caaa4;
+  border-color: #26332e;
+  background: #18211e;
+}
+
+.app-shell.theme-dark .nc-loan-installments-table td {
+  color: #aab7b1;
+  border-color: #26332e;
+  background: #121816;
+}
+
+.app-shell.theme-dark .nc-loan-installments-table tbody tr:hover td {
+  background: #1a2420;
+}
+
+@media (max-width: 640px) {
+  .nc-loan-detail-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .nc-loan-detail-metrics>div+div {
+    border-top: 1px solid #dce7df;
+    border-left: 0;
+  }
+
+  .app-shell.theme-dark .nc-loan-detail-metrics>div+div {
+    border-color: #26332e;
+  }
+
+  .nc-loan-detail-toolbar {
+    flex-wrap: wrap;
+  }
 }
 
 .nc-loan-actions .nc-edit-button {
@@ -11896,60 +12566,61 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header {
-  background: color-mix(in srgb, var(--nc-canvas) 96%, transparent);
+  background: #123f34;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) .floating-navbar {
-  border-color: var(--nc-border);
-  background: var(--nc-surface);
+  border-color: rgba(255, 255, 255, .14);
+  background: linear-gradient(115deg, #123f34, #184b3e 62%, #10382f);
 }
 
-/* Las reglas del encabezado oscuro eran globales y dejaban blancos los textos en modo claro. */
+/* El encabezado conserva su verde de marca en el tema claro operativo. */
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar {
-  color: var(--nc-ink) !important;
-  border-bottom: 1px solid var(--nc-border);
-  background: var(--nc-surface) !important;
-  box-shadow: 0 8px 24px -22px rgba(23, 54, 41, .45);
+  color: #fff !important;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(115deg, #123f34, #184b3e 62%, #10382f) !important;
+  box-shadow: 0 12px 32px -24px rgba(10, 42, 34, .85);
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar > button:first-child {
-  color: var(--nc-ink) !important;
+  color: #fff !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nexo-logo--full {
-  color: var(--nc-ink) !important;
+  color: #fff !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button:not(.nc-nav-active),
 .app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button:not(.nc-nav-active) {
-  color: #496354 !important;
+  color: rgba(255, 255, 255, .82) !important;
   background: transparent !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button:not(.nc-nav-active) svg,
 .app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button:not(.nc-nav-active) svg {
-  color: #617b6b !important;
+  color: currentColor !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button:not(.nc-nav-active):is(:hover, :focus-visible),
 .app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button:not(.nc-nav-active):is(:hover, :focus-visible) {
-  color: #173629 !important;
-  background: #e7f1e9 !important;
+  color: #fff !important;
+  background: rgba(255, 255, 255, .1) !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar nav button.nc-nav-active,
 .app-shell.theme-light:not([data-view="dashboard"]) > header .nc-mobile-nav button.nc-nav-active {
   color: #fff !important;
   background: #2e6b5b !important;
-  box-shadow: 0 4px 12px -10px rgba(23, 54, 41, .6) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .14) inset !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .border-l {
-  border-color: #c7ddce !important;
+  border-color: rgba(255, 255, 255, .2) !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger {
-  color: #173629 !important;
+  color: #fff !important;
   background: transparent !important;
 }
 
@@ -11959,19 +12630,19 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger p:last-child,
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger>svg {
-  color: #617b6b !important;
+  color: rgba(255, 255, 255, .68) !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger:is(:hover, :focus-visible),
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar .nc-user-trigger[aria-expanded="true"] {
-  color: #173629 !important;
-  background: #e7f1e9 !important;
+  color: #fff !important;
+  background: rgba(255, 255, 255, .1) !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) > header .floating-navbar button.bg-white {
-  color: #496354 !important;
-  border-color: #c7ddce !important;
-  background: #e7f1e9 !important;
+  color: rgba(255, 255, 255, .86) !important;
+  border-color: rgba(255, 255, 255, .2) !important;
+  background: rgba(255, 255, 255, .08) !important;
 }
 
 .app-shell.theme-light:not([data-view="dashboard"]) main {
@@ -11992,8 +12663,110 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   background: var(--nc-surface-2);
 }
 
-.app-shell.theme-light:not([data-view="dashboard"]) main .nc-records tbody tr:hover {
+.app-shell.theme-light:not([data-view="dashboard"]) main .nc-records-table thead th {
+  color: var(--nc-muted);
+  background: var(--nc-surface-2);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) main .nc-records-table tbody td {
+  border-color: var(--nc-border);
+  background: var(--nc-surface-solid);
+}
+
+.app-shell.theme-light:not([data-view="dashboard"]) main .nc-records-table tbody tr:hover td {
   background: color-mix(in srgb, var(--nc-surface-2) 70%, var(--nc-surface));
+}
+
+/* El nombre de la persona mantiene la misma jerarquía tipográfica en todas las tablas. */
+.nc-records-table .nc-person-name,
+.nc-data-table .nc-person-name,
+.nc-cash-receipts-table .nc-person-name {
+  color: inherit;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 900 !important;
+  font-synthesis: weight;
+  -webkit-text-stroke: .3px currentColor;
+  line-height: 1.35;
+}
+
+.app-shell .nc-data-table td strong.nc-person-name {
+  color: var(--nc-ink) !important;
+  font-weight: 700 !important;
+  -webkit-text-stroke: 0;
+}
+
+.app-shell .nc-data-table td .nc-person-name {
+  color: var(--nc-ink) !important;
+  font-weight: 700 !important;
+  -webkit-text-stroke: 0;
+}
+
+.nc-records-table:is(.nc-client-record-table, .nc-loan-record-table) tbody td {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nc-records-table .nc-payment-method {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.nc-records-table .nc-payment-method.is-cash {
+  color: #17664f;
+  border-color: #b7ddce;
+  background: #e8f5ee;
+}
+
+.nc-records-table .nc-payment-method.is-transfer {
+  color: #315f87;
+  border-color: #bfd7ea;
+  background: #edf5fb;
+}
+
+.nc-records-table .nc-payment-method.is-check {
+  color: #80601c;
+  border-color: #ead9a8;
+  background: #fbf5e5;
+}
+
+.nc-records-table .nc-payment-method.is-card {
+  color: #65508b;
+  border-color: #d8cbed;
+  background: #f3eff9;
+}
+
+.app-shell.theme-dark main .nc-records-table .nc-payment-method.is-cash {
+  color: #a9e0c7;
+  border-color: #285643;
+  background: #173b2d;
+}
+
+.app-shell.theme-dark main .nc-records-table .nc-payment-method.is-transfer {
+  color: #b6d8f4;
+  border-color: #2f506c;
+  background: #1b3448;
+}
+
+.app-shell.theme-dark main .nc-records-table .nc-payment-method.is-check {
+  color: #ecd69a;
+  border-color: #665224;
+  background: #3c321a;
+}
+
+.app-shell.theme-dark main .nc-records-table .nc-payment-method.is-card {
+  color: #d6c3f3;
+  border-color: #51406f;
+  background: #302544;
 }
 
 /* Los modales viven en un portal y necesitan recibir la misma paleta clara. */
@@ -12049,4 +12822,1045 @@ body.exporting-receipt-pdf .nc-receipt-a4 .nc-receipt-signatures {
   place-items: center;
   color: var(--nc-muted, #617b6b);
   font-size: .9rem;
+}
+
+/* Consultas de cartera: pantalla de análisis independiente del mantenimiento de préstamos. */
+.app-shell .nc-portfolio-query {
+  color: var(--nc-ink);
+}
+
+.nc-portfolio-query-header,
+.nc-portfolio-query-filters,
+.nc-portfolio-query-results {
+  border: 1px solid var(--nc-border);
+  border-radius: 20px;
+  background: var(--nc-surface);
+}
+
+.nc-portfolio-query-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px;
+}
+
+.nc-portfolio-query-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.nc-portfolio-query-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  border-radius: 14px;
+  color: #17765d;
+  background: #e4f2eb;
+}
+
+.nc-portfolio-query-eyebrow {
+  margin: 0 0 4px;
+  color: #43816b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.nc-portfolio-query-heading h2 {
+  margin: 0;
+  color: var(--nc-ink);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.nc-portfolio-query-heading p:last-child,
+.nc-portfolio-query-results-heading p {
+  margin: 4px 0 0;
+  color: var(--nc-muted);
+  font-size: 13px;
+}
+
+.nc-portfolio-query-role {
+  padding: 8px 11px;
+  border-radius: 999px;
+  color: var(--nc-muted);
+  background: var(--nc-surface-2);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nc-portfolio-query-filters {
+  padding: 14px 18px;
+}
+
+.nc-portfolio-query-filterbar {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.nc-portfolio-query-search {
+  position: relative;
+  z-index: 20;
+  min-width: 0;
+}
+
+.nc-portfolio-query-search-label {
+  display: block !important;
+  margin-bottom: 6px;
+}
+
+.nc-portfolio-query-advanced {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--nc-border);
+}
+
+.nc-portfolio-query-filters label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--nc-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nc-portfolio-query-filters input,
+.nc-portfolio-query-filters select,
+.nc-portfolio-query-input {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  padding: 0 11px;
+  border: 1px solid var(--nc-border);
+  border-radius: 11px;
+  color: var(--nc-ink);
+  background: var(--nc-surface-2);
+  font: inherit;
+  font-size: 12px;
+}
+
+.nc-portfolio-query-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 11px;
+}
+
+.nc-portfolio-query-input svg {
+  flex: 0 0 auto;
+  color: var(--nc-muted);
+}
+
+.nc-portfolio-query-input input {
+  height: 36px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+.nc-portfolio-query-filters :is(input, select):focus,
+.nc-portfolio-query-input:focus-within {
+  border-color: #32856b;
+  outline: 2px solid color-mix(in srgb, #32856b 18%, transparent);
+  outline-offset: 1px;
+}
+
+.nc-portfolio-query-buttons {
+  display: flex;
+  gap: 7px;
+}
+
+.nc-portfolio-query-submit,
+.nc-portfolio-query-filter-toggle,
+.nc-portfolio-query-clear {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nc-portfolio-query-submit {
+  border: 1px solid #1d7159;
+  color: #fff;
+  background: #1d7159;
+}
+
+.nc-portfolio-query-submit:hover:not(:disabled) {
+  background: #155b48;
+}
+
+.nc-portfolio-query-submit:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.nc-portfolio-query-clear {
+  border: 1px solid var(--nc-border);
+  color: var(--nc-muted);
+  background: var(--nc-surface);
+}
+
+.nc-portfolio-query-filter-toggle {
+  border: 1px solid var(--nc-border);
+  color: var(--nc-ink);
+  background: var(--nc-surface);
+}
+
+.nc-portfolio-query-filter-toggle:is(:hover, .is-open) {
+  border-color: #32856b;
+  color: #176b55;
+  background: color-mix(in srgb, #32856b 8%, var(--nc-surface));
+}
+
+.nc-portfolio-query-clear:hover {
+  color: var(--nc-ink);
+  background: var(--nc-surface-2);
+}
+
+.nc-portfolio-query-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.nc-portfolio-query-summary article {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  padding: 16px 18px;
+  border: 1px solid var(--nc-border);
+  border-radius: 16px;
+  background: var(--nc-surface);
+}
+
+.nc-portfolio-query-summary article span {
+  color: var(--nc-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nc-portfolio-query-summary article strong {
+  overflow: hidden;
+  color: var(--nc-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(16px, 1.7vw, 21px);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nc-portfolio-query-summary article small {
+  color: var(--nc-muted);
+  font-size: 10px;
+}
+
+.nc-portfolio-query-results {
+  overflow: hidden;
+}
+
+.nc-portfolio-query-results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--nc-border);
+}
+
+.nc-portfolio-query-results-heading h3 {
+  margin: 0;
+  color: var(--nc-ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.nc-portfolio-query-results-heading>span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nc-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.nc-portfolio-query-table-frame {
+  overflow: auto;
+}
+
+.nc-portfolio-query-table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 12px;
+}
+
+.nc-portfolio-query-table th {
+  padding: 12px 14px;
+  color: var(--nc-muted);
+  background: var(--nc-surface-2);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nc-portfolio-query-table td {
+  padding: 12px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--nc-border) 70%, transparent);
+  color: var(--nc-ink);
+  vertical-align: middle;
+}
+
+.nc-portfolio-query-table tbody tr {
+  cursor: pointer;
+  transition: background-color .14s ease;
+}
+
+.nc-portfolio-query-table tbody tr:hover {
+  background: color-mix(in srgb, #2b8a6a 8%, var(--nc-surface));
+}
+
+.nc-portfolio-query-table td strong,
+.nc-portfolio-query-table td small {
+  display: block;
+}
+
+.nc-portfolio-query-table td strong {
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.nc-portfolio-query-table td small {
+  margin-top: 3px;
+  color: var(--nc-muted);
+  font-size: 10px;
+}
+
+.nc-portfolio-query-contract,
+.nc-portfolio-query-money {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.nc-portfolio-query-contract {
+  color: #248067 !important;
+}
+
+.nc-portfolio-query-eye {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--nc-border);
+  border-radius: 9px;
+  color: #278267;
+  background: transparent;
+  cursor: pointer;
+}
+
+.nc-portfolio-query-eye:hover { background: var(--nc-surface-2); }
+
+.nc-portfolio-query-empty {
+  height: 110px;
+  color: var(--nc-muted) !important;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .nc-portfolio-query-advanced { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .nc-portfolio-query-header { align-items: flex-start; flex-direction: column; }
+  .nc-portfolio-query-filterbar { grid-template-columns: 1fr; }
+  .nc-portfolio-query-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nc-portfolio-query-buttons>* { flex: 1; }
+  .nc-portfolio-query-advanced { gap: 10px; }
+  .nc-portfolio-query-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nc-portfolio-query-results-heading { align-items: flex-start; flex-direction: column; }
+}
+
+.sgp-theme-dark .nc-portfolio-query-icon {
+  color: #8fdbbb;
+  background: #1b392e;
+}
+
+.sgp-theme-dark .nc-portfolio-query-eyebrow,
+.sgp-theme-dark .nc-portfolio-query-contract,
+.sgp-theme-dark .nc-portfolio-query-eye {
+  color: #83d4b3 !important;
+}
+
+
+/* Acciones de cada préstamo: iconos compactos con tooltip y foco visible. */
+.nc-loan-record-table .nc-loan-actions-cell {
+  min-width: 164px;
+}
+
+.nc-loan-actions {
+  gap: 6px;
+}
+
+.nc-loan-actions .nc-loan-icon-action,
+.nc-loan-actions .nc-edit-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #72c5a5;
+  background: transparent;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.nc-loan-actions .nc-loan-icon-action:hover,
+.nc-loan-actions .nc-edit-button:hover {
+  color: #b8f0d5;
+  border-color: #2e4b3e;
+  background: #1a2b23;
+}
+
+.nc-loan-actions .nc-loan-icon-action.is-primary {
+  color: #79d9b3;
+}
+
+.nc-loan-actions .nc-loan-icon-action:focus-visible,
+.nc-loan-actions .nc-edit-button:focus-visible {
+  outline: 2px solid #70cbaa;
+  outline-offset: 2px;
+}
+
+.app-shell.theme-light .nc-loan-actions .nc-loan-icon-action,
+.app-shell.theme-light .nc-loan-actions .nc-edit-button {
+  color: #31735c;
+}
+
+.app-shell.theme-light .nc-loan-actions .nc-loan-icon-action:hover,
+.app-shell.theme-light .nc-loan-actions .nc-edit-button:hover {
+  color: #174a37;
+  border-color: #c7ddce;
+  background: #e7f1e9;
+}
+
+.nc-record-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.nc-record-icon-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #72c5a5;
+  background: transparent;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.nc-record-icon-button:hover {
+  color: #b8f0d5;
+  border-color: #2e4b3e;
+  background: #1a2b23;
+}
+
+.nc-record-icon-button:focus-visible {
+  outline: 2px solid #70cbaa;
+  outline-offset: 2px;
+}
+
+.app-shell.theme-light .nc-record-icon-button {
+  color: #31735c;
+}
+
+.app-shell.theme-light .nc-record-icon-button:hover {
+  color: #174a37;
+  border-color: #c7ddce;
+  background: #e7f1e9;
+}
+
+.nc-modal-root .nc-client-editor-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.nc-modal-root .nc-form-tabs {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 12px 2px 0;
+  border-right: 1px solid #dce7df;
+}
+
+.nc-modal-root .nc-form-tabs .nc-form-tab {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0 !important;
+  padding: 10px 11px;
+  justify-content: flex-start;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.25;
+  box-shadow: none;
+}
+
+.nc-modal-root .nc-form-tabs .nc-form-tab.is-active {
+  color: #176448 !important;
+  border-color: #d6e8dc !important;
+  border-left-color: #16815f !important;
+  background: #eaf3ed !important;
+}
+
+.nc-modal-root .nc-form-tabs .nc-form-tab.is-idle {
+  color: #62746a !important;
+  background: transparent !important;
+}
+
+.nc-modal-root .nc-form-tabs .nc-form-tab.is-idle:hover {
+  color: #244c39 !important;
+  background: #f0f6f1 !important;
+}
+
+.nc-modal-root .nc-form-tabs .nc-form-tab svg {
+  flex: 0 0 16px;
+}
+
+.nc-modal-root .nc-form-tabs .nc-form-tab span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nc-modal-root .nc-client-form-content {
+  min-width: 0;
+  min-height: 360px;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-form-tabs {
+  border-right-color: #2b4035;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-form-tabs .nc-form-tab.is-active {
+  color: #9bdcc1 !important;
+  border-color: #2b4035 !important;
+  border-left-color: #31a77e !important;
+  background: #183127 !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-form-tabs .nc-form-tab.is-idle {
+  color: #a9b8b0 !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-form-tabs .nc-form-tab.is-idle:hover {
+  color: #e3eee7 !important;
+  background: #17231d !important;
+}
+
+@media (max-width: 760px) {
+  .nc-modal-root .nc-client-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .nc-modal-root .nc-form-tabs {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 0 0 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    border-right: 0;
+    border-bottom: 1px solid #dce7df;
+  }
+
+  .nc-modal-root .nc-form-tabs .nc-form-tab {
+    min-height: 40px;
+    width: max-content;
+    min-width: max-content;
+    flex: 0 0 auto;
+    padding: 8px 11px;
+    font-size: 11px;
+    white-space: nowrap;
+    border-left-color: transparent !important;
+    border-bottom: 2px solid transparent;
+  }
+
+  .nc-modal-root .nc-form-tabs .nc-form-tab.is-active {
+    border-bottom-color: #16815f !important;
+  }
+
+  .sgp-theme-dark .nc-modal-root .nc-form-tabs {
+    border-bottom-color: #2b4035;
+  }
+
+  .sgp-theme-dark .nc-modal-root .nc-form-tabs .nc-form-tab.is-active {
+    border-bottom-color: #31a77e !important;
+  }
+
+  .nc-modal-root .nc-client-form-content {
+    min-height: 0;
+    padding: 16px;
+  }
+}
+
+/* Cobranza se renderiza en un portal: sus estados oscuros deben seguir el tema fuera de .app-shell. */
+.nc-payment-editor-layout {
+  display: grid;
+  gap: 14px;
+}
+
+.nc-payment-editor-header,
+.nc-payment-loan-panel {
+  border-color: #dce6df !important;
+  border-radius: 16px !important;
+  box-shadow: 0 3px 12px rgba(23, 54, 41, .04) !important;
+}
+
+.nc-payment-editor-header {
+  padding: 18px 20px !important;
+}
+
+.nc-payment-loan-panel {
+  padding: 20px !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-editor-header,
+.sgp-theme-dark .nc-modal-root .nc-payment-loan-panel {
+  border-color: #2b4036 !important;
+  background: #141c18 !important;
+  box-shadow: none !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-editor-header {
+  border-radius: 14px !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-loan-panel {
+  border-radius: 16px !important;
+}
+
+.sgp-theme-light .nc-modal-root .nc-payment-editor-header,
+.sgp-theme-light .nc-modal-root .nc-payment-loan-panel {
+  border-color: #d5e2d9 !important;
+  background: #fffefa !important;
+}
+
+.sgp-theme-light .nc-modal-root .nc-payment-editor-header {
+  border-radius: 14px !important;
+}
+
+@media (max-width: 640px) {
+  .nc-payment-editor-layout {
+    gap: 10px;
+  }
+
+  .nc-payment-editor-header,
+  .nc-payment-loan-panel {
+    padding: 15px !important;
+    border-radius: 13px !important;
+  }
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-option {
+  color: #edf4f0 !important;
+  border-color: #2c3b35 !important;
+  background: #151d19 !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-option:hover {
+  border-color: #3b594b !important;
+  background: #19251f !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-option.is-selected {
+  border-color: #3d9d7e !important;
+  background: #17352b !important;
+  box-shadow: 0 0 0 2px rgba(86, 190, 155, .13) !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-option .text-slate-900 {
+  color: #edf4f0 !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-payment-option .text-slate-500 {
+  color: #a8b7af !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-mora-summary {
+  border-color: #66532b !important;
+  background: #292619 !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-mora-summary .text-amber-800 {
+  color: #e7c46f !important;
+}
+
+.sgp-theme-dark .nc-modal-root .nc-loan-mora-summary :is(.text-amber-700, .text-slate-600) {
+  color: #f1d891 !important;
+}
+
+/* Renovaciones: evitar fondos semitransparentes que se vuelven gris lavados en oscuro. */
+.nc-renewal-balance-options {
+  display: grid !important;
+  flex: 0 1 510px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px !important;
+}
+
+.nc-renewal-balance-option {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.app-shell.theme-dark main .nc-renewal-loan-row {
+  border-color: #2b4036 !important;
+  background: #141c18 !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-loan-row.is-selected {
+  border-color: #34765e !important;
+  background: #172b23 !important;
+  box-shadow: inset 3px 0 #31a77e, 0 0 0 1px rgba(49, 167, 126, .12) !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-loan-row :is(.text-slate-900, .text-slate-800, .text-slate-700) {
+  color: #edf4f0 !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-loan-row :is(.text-slate-500, .text-slate-400) {
+  color: #a5b4ac !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-balance-option {
+  color: #c3d0c9 !important;
+  border-color: #34483e !important;
+  background: #17201c !important;
+  box-shadow: none !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-balance-option.is-selected {
+  color: #f1f7f3 !important;
+  border-color: #3d9d7e !important;
+  background: #1b3b30 !important;
+  box-shadow: inset 0 0 0 1px rgba(98, 194, 157, .13) !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-balance-label {
+  color: #a5b7ad !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-balance-option.is-selected .nc-renewal-balance-label {
+  color: #c4ddd0 !important;
+}
+
+.app-shell.theme-dark main .nc-renewal-loan-row input[type="checkbox"] {
+  accent-color: #31a77e;
+}
+
+@media (max-width: 760px) {
+  .nc-renewal-balance-options {
+    flex: 1 1 100%;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    width: 100%;
+  }
+}
+
+/* Login directo: fotografía financiera, formulario centrado y tema accesible. */
+.nc-login-site {
+  --login-card: rgba(250, 252, 249, .86);
+  --login-card-border: rgba(255, 255, 255, .78);
+  --login-ink: #173c31;
+  --login-muted: #647b71;
+  --login-field: #fff;
+  --login-field-border: #d4e1d9;
+  --login-line: #55786b;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 36px 24px;
+  color: var(--login-ink);
+  background: #dce9e1;
+}
+.nc-login-site .nc-login-photo,
+.nc-login-site .nc-login-photo-shade {
+  position: fixed;
+  z-index: -2;
+  inset: 0;
+  pointer-events: none;
+}
+.nc-login-site .nc-login-photo {
+  background: url('/login-money-exchange.jpg') center 48% / cover no-repeat;
+  transform: scale(1.015);
+}
+.nc-login-site .nc-login-photo-shade {
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(10, 42, 32, .28), rgba(15, 50, 39, .12) 48%, rgba(10, 38, 30, .34)), rgba(224, 239, 229, .16);
+}
+.nc-login-site .nc-login-card {
+  position: relative;
+  width: min(100%, 390px);
+  padding: 31px 34px 25px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 20px;
+  background: var(--login-card);
+  color: var(--login-ink);
+  box-shadow: 0 24px 70px rgba(7, 29, 22, .28), 0 2px 10px rgba(8, 37, 28, .08);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: nc-login-card-enter .34s ease-out both;
+}
+.nc-login-site .nc-login-theme-toggle {
+  position: fixed;
+  z-index: 2;
+  top: 20px;
+  right: 22px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 50%;
+  background: rgba(247, 251, 248, .94);
+  color: #245d49;
+  box-shadow: 0 5px 18px rgba(7, 29, 22, .16);
+  cursor: pointer;
+  transition: transform .18s ease, background-color .18s ease;
+}
+.nc-login-site .nc-login-theme-toggle:hover { transform: translateY(-1px); }
+.nc-login-site .nc-login-theme-toggle svg { width: 19px; height: 19px; }
+.nc-login-site button:focus-visible,
+.nc-login-site input:focus-visible {
+  outline: 2px solid #07865f;
+  outline-offset: 3px;
+}
+.nc-login-site .nc-login-input input:focus-visible { outline: 0; }
+.nc-login-site .nc-login-card-brand { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; margin-bottom: 19px; }
+.nc-login-site .nc-login-card-brand .nexo-logo--full { top: 0; }
+.nc-login-site .nc-login-card-brand .nexo-logo--full { color: #173c31 !important; }
+.nc-login-site .nc-login-brand-slogan { margin-top: -2px; color: #557568; font-size: 9px; font-weight: 650; letter-spacing: .09em; line-height: 1.1; text-transform: uppercase; }
+.nc-login-site .nc-login-heading { margin: 0 0 24px; text-align: center; }
+.nc-login-site .nc-login-heading h1 {
+  margin: 0;
+  color: #153d31;
+  font-size: clamp(28px, 5vw, 33px);
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+}
+.nc-login-site .nc-login-heading p { margin: 8px 0 0; color: #607b70; font-size: 13px; }
+.nc-login-site .nc-login-form { display: grid; gap: 16px; }
+.nc-login-site .nc-login-field { display: block; min-width: 0; }
+.nc-login-site .nc-login-field > span {
+  display: block;
+  margin: 0 0 7px;
+  color: #315f4e;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.nc-login-site .nc-login-input {
+  display: flex;
+  min-height: 49px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid var(--login-line);
+  border-radius: 0;
+  background: transparent;
+  transition: border-color .16s ease;
+}
+.nc-login-site .nc-login-input:focus-within {
+  border-bottom-color: #07865f;
+}
+.nc-login-site .nc-login-input > svg {
+  position: static;
+  inset: auto;
+  transform: none;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: #367760;
+}
+.nc-login-site .nc-login-input input {
+  width: 100%;
+  min-width: 0;
+  height: 47px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #183e32;
+  box-shadow: none;
+  font-size: 14px;
+}
+.nc-login-site .nc-login-input input::placeholder { color: #82948b; opacity: 1; }
+.nc-login-site .nc-login-input input:focus-visible { outline: 0; }
+.nc-login-site .nc-login-input > button {
+  position: static;
+  inset: auto;
+  transform: none;
+  display: grid;
+  width: 36px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  align-self: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #407465;
+  cursor: pointer;
+}
+.nc-login-site .nc-login-input > button svg {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: 18px;
+  height: 18px;
+}
+.nc-login-site .nc-login-form-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: -3px; color: #526f63; font-size: 12px; }
+.nc-login-site .nc-login-remember { display: inline-flex; min-height: 30px; align-items: center; gap: 7px; cursor: pointer; }
+.nc-login-site .nc-login-remember input { width: 16px; height: 16px; margin: 0; accent-color: #07865f; cursor: pointer; }
+.nc-login-site .nc-login-form-options > button { padding: 5px 0; border: 0; background: none; color: #12674d; font: inherit; font-weight: 750; cursor: pointer; }
+.nc-login-site .nc-login-form-options > button:hover { text-decoration: underline; }
+.nc-login-site .nc-login-help { margin: -9px 0 0; padding: 10px 12px; border-left: 3px solid #168260; border-radius: 0 7px 7px 0; background: #edf6f0; color: #365d4e; font-size: 12px; line-height: 1.5; }
+.nc-login-site .nc-login-submit {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 2px;
+  border: 1px solid #286c53;
+  border-radius: 10px;
+  background: #174c3c;
+  color: #f5fbf7;
+  box-shadow: 0 7px 18px rgba(15, 64, 49, .18);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: .025em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform .16s ease, background-color .16s ease;
+}
+.nc-login-site .nc-login-submit:hover:not(:disabled) { background: #0e624a; transform: translateY(-1px); }
+.nc-login-site .nc-login-submit:disabled { cursor: wait; opacity: .75; }
+.nc-login-site .nc-login-submit > svg { width: 17px; height: 17px; }
+.nc-login-site .nc-login-security { display: flex; align-items: center; gap: 11px; margin-top: 18px; padding-top: 13px; border-top: 1px solid #d8e4dc; color: #607b70; }
+.nc-login-site .nc-login-security > span { display: grid; width: 35px; height: 35px; flex: 0 0 auto; place-items: center; border: 1px solid #c8ddd1; border-radius: 50%; background: #f4faf6; }
+.nc-login-site .nc-login-security svg { width: 17px; height: 17px; color: #27775a; }
+.nc-login-site .nc-login-security p { display: grid; gap: 3px; margin: 0; font-size: 11px; }
+.nc-login-site .nc-login-security strong { color: #315f4e; font-size: 11px; }
+.nc-login-site .nc-login-security small { color: #70877c; font-size: 10px; }
+
+.nc-login-site.is-dark {
+  --login-card: rgba(17, 31, 26, .88);
+  --login-card-border: rgba(165, 203, 181, .34);
+  --login-ink: #edf5ef;
+  --login-muted: #a9beb2;
+  --login-field: #15251f;
+  --login-field-border: #30483c;
+  --login-line: #4c7865;
+  background: #10251d;
+}
+.nc-login-site.is-dark .nc-login-photo-shade { background: linear-gradient(90deg, rgba(5, 18, 14, .72), rgba(5, 22, 16, .46) 48%, rgba(5, 18, 14, .76)), rgba(5, 19, 14, .28); }
+.nc-login-site.is-dark .nc-login-card { box-shadow: 0 24px 70px rgba(0, 0, 0, .42), 0 2px 10px rgba(0, 0, 0, .18); }
+.nc-login-site.is-dark .nc-login-heading h1 { color: #f0f6f1; }
+.nc-login-site.is-dark .nc-login-heading p,
+.nc-login-site.is-dark .nc-login-form-options,
+.nc-login-site.is-dark .nc-login-security { color: #a7bdb1; }
+.nc-login-site.is-dark .nc-login-field > span,
+.nc-login-site.is-dark .nc-login-security strong { color: #c3d8cc; }
+.nc-login-site.is-dark .nc-login-input input { color: #eff7f1; }
+.nc-login-site.is-dark .nc-login-input input::placeholder { color: #93aa9e; }
+.nc-login-site.is-dark .nc-login-input > svg,
+.nc-login-site.is-dark .nc-login-input > button { color: #8dbba4; }
+.nc-login-site.is-dark .nc-login-form-options > button { color: #7ed0aa; }
+.nc-login-site.is-dark .nc-login-help { background: #1c342a; color: #c0d4c8; }
+.nc-login-site.is-dark .nc-login-security { border-color: rgba(195, 216, 204, .16); }
+.nc-login-site.is-dark .nc-login-security > span { border-color: #345444; background: #1a3026; }
+.nc-login-site.is-dark .nc-login-security small { color: #93aa9e; }
+.nc-login-site.is-dark .nc-login-theme-toggle { border-color: rgba(190, 220, 202, .26); background: rgba(19, 41, 32, .94); color: #c4e6d0; }
+.nc-login-site.is-dark .nc-login-card-brand .nexo-logo--full { color: #f0f6f1 !important; }
+.nc-login-site.is-dark .nc-login-brand-slogan { color: #a3bcad; }
+
+@keyframes nc-login-card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  .nc-login-site { min-height: 100vh; min-height: 100dvh; padding: 68px 18px 24px; }
+  .nc-login-site .nc-login-photo { background-position: 50% center; }
+  .nc-login-site .nc-login-photo-shade { background: rgba(13, 49, 37, .34); }
+  .nc-login-site.is-dark .nc-login-photo-shade { background: rgba(4, 20, 14, .66); }
+  .nc-login-site .nc-login-card { width: min(100%, 390px); padding: 30px 25px 24px; border-radius: 18px; }
+  .nc-login-site .nc-login-card-brand { margin-bottom: 20px; }
+  .nc-login-site .nc-login-heading { margin-bottom: 24px; }
+  .nc-login-site .nc-login-theme-toggle { top: 14px; right: 14px; width: 42px; height: 42px; }
+}
+@media (max-height: 640px) and (min-width: 641px) {
+  .nc-login-site { padding-top: 18px; padding-bottom: 18px; }
+  .nc-login-site .nc-login-card { padding-top: 23px; padding-bottom: 20px; }
+  .nc-login-site .nc-login-card-brand { margin-bottom: 13px; }
+  .nc-login-site .nc-login-heading { margin-bottom: 18px; }
+  .nc-login-site .nc-login-form { gap: 13px; }
+  .nc-login-site .nc-login-security { margin-top: 15px; padding-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc-login-site .nc-login-card,
+  .nc-login-site .nc-login-theme-toggle,
+  .nc-login-site .nc-login-submit { animation: none; transition-duration: 1ms; }
 }

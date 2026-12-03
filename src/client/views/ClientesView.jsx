@@ -1,7 +1,7 @@
 import EditButton from '../components/EditButton';
 import ValidatedForm from '../components/ValidatedForm';
 import ValidatedField from '../components/ValidatedField';
-import { formatDocument, clientErrors } from '../../shared/fieldValidation.js';
+import { documentError, documentProfile, formatDocument, clientErrors } from '../../shared/fieldValidation.js';
 import { lazy, Suspense, useCallback, useRef, useState, useEffect } from 'react';
 import {
   Users,
@@ -57,6 +57,11 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
   const clientRequest = useRef(0);
   const guarantorRequest = useRef(0);
   const [garanteReadOnly, setGaranteReadOnly] = useState(false);
+
+  const etiquetaDocumentoNacional = (nacionalidadId) => ({
+    1: 'Cédula dominicana', 2: 'DNI español', 3: 'ID estatal / licencia',
+    4: 'Cédula venezolana', 5: 'Cédula colombiana'
+  })[Number(nacionalidadId)] || 'Documento nacional';
 
   // Form State Inicial
   const initialFormState = {
@@ -140,14 +145,20 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
   // Búsqueda inversa: al digitar documento del cliente, verificar si ya existe como garante
   const handleClienteDocChange = async (e) => {
     const request = ++clientRequest.current;
-    const formatted = formatDocumentoInput(e.target.value, formData.tipo_documento_id);
+    const formatted = formatDocumentoInput(e.target.value, formData.tipo_documento_id, formData.nacionalidad_id);
     setFormData(prev => ({ ...prev, numero_documento: formatted }));
 
     // Si tiene la longitud completa del documento (ej. 11 dígitos para cédula)
     const digits = formatted.replace(/\D/g, '');
-    if ((Number(formData.tipo_documento_id) === 1 && digits.length === 11) ||
-      (Number(formData.tipo_documento_id) === 2 && digits.length === 9) ||
-      (Number(formData.tipo_documento_id) === 3 && formatted.length >= 6)) {
+    const profile = documentProfile(formData.tipo_documento_id, formData.nacionalidad_id);
+    const lookupReady = profile === 'dominican-id' ? digits.length === 11
+      : profile === 'spanish-dni' ? formatted.length === 9
+        : profile === 'colombian-id' ? digits.length >= 6
+          : profile === 'venezuelan-id' ? digits.length >= 6
+            : profile === 'us-state-id' ? formatted.length >= 6
+              : Number(formData.tipo_documento_id) === 2 ? digits.length === 9
+                : Number(formData.tipo_documento_id) === 3 && formatted.length >= 6;
+    if (lookupReady && !documentError(formatted, formData.tipo_documento_id, formData.nacionalidad_id)) {
       try {
         const res = await api.getClienteByDoc(formatted);
         if (request !== clientRequest.current) return;
@@ -234,6 +245,11 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
     setNivelUbicacion(null);
     setGaranteReadOnly(false);
     setActiveTab('generales');
+  };
+
+  const handleClearForm = () => {
+    handleReset();
+    onNotify?.('Formulario limpiado correctamente.', 'success');
   };
 
   const cargarClienteEnFormulario = useCallback((cli) => {
@@ -528,15 +544,15 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
       header: 'Cliente',
       render: (c) => (
         <div>
-          <span className="font-bold text-slate-900">{c.nombres} {c.apellidos}</span>
+          <span className="nc-person-name">{c.nombres} {c.apellidos}</span>
           <p className="text-[11px] text-slate-500">{c.correo || 'Sin correo'}</p>
         </div>
       )
     },
-    { header: 'Teléfono', accessor: 'telefono_principal', className: 'text-xs text-slate-600 whitespace-nowrap' },
+    { header: 'Teléfono', accessor: 'telefono_principal', className: 'font-mono text-slate-600 whitespace-nowrap' },
     {
       header: 'Límite Crédito',
-      render: (c) => <span className="font-mono text-xs font-semibold">RD$ {Number(c.limite_credito || 0).toLocaleString()}</span>
+      render: (c) => <span className="font-mono">RD$ {Number(c.limite_credito || 0).toLocaleString()}</span>
     },
     {
       header: 'Clasificación',
@@ -562,7 +578,7 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
   return (
     <div className="space-y-6">
       <div className="nc-module-header bg-white p-5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Clientes y garantes</h2><p className="text-sm">Busque una persona y abra su ficha para editarla.</p></div><button className="nc-record-button" onClick={() => { handleReset(); setIsEditorOpen(true); }}>Nuevo cliente</button></div>
-      <RecordTable rows={rows} columns={[...consultColumns, { header: 'Acciones', render: row => <EditButton onClick={() => handleSelectFromConsult(row)} label={'Editar a ' + row.nombres + ' ' + row.apellidos} /> }]} loading={loadingRows} onRefresh={refreshRows} onOpen={handleSelectFromConsult} placeholder="Buscar cliente por nombre, documento o correo" />
+      <RecordTable rows={rows} tableClassName="nc-client-record-table" columns={[...consultColumns, { header: 'Acciones', render: row => <EditButton onClick={() => handleSelectFromConsult(row)} label={'Editar a ' + row.nombres + ' ' + row.apellidos} /> }]} loading={loadingRows} onRefresh={refreshRows} onOpen={handleSelectFromConsult} placeholder="Buscar cliente por nombre, documento o correo" />
       <Modal isOpen={isEditorOpen} onClose={() => { if (!isSaving) setIsEditorOpen(false); }} title={formData.id ? 'Editar cliente' : 'Nuevo cliente'} maxWidth="max-w-6xl">
         {/* Header & Main Control Toolbar */}
         <div className="nc-module-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
@@ -581,12 +597,12 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
           <div className="flex items-center space-x-2">
             <button
               type="button"
-              onClick={handleReset}
+              onClick={handleClearForm}
               className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold flex items-center space-x-1.5 transition-all"
-              title="Limpiar formulario para crear nuevo cliente"
+              title="Limpiar el formulario actual"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Nuevo</span>
+              <span>Limpiar</span>
             </button>
 
             <button
@@ -601,8 +617,9 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
           </div>
         </div>
 
-        {/* Main Tabs Navigation */}
-        <div className="nc-form-tabs flex overflow-x-auto space-x-2 pb-1 text-xs font-semibold border-b border-slate-200">
+        <div className="nc-client-editor-layout">
+          {/* Navegación horizontal de las secciones del formulario */}
+          <div className="nc-form-tabs text-xs font-semibold" aria-label="Secciones del formulario">
           {[
             { id: 'generales', label: '1. Datos Generales', icon: UserCheck },
             { id: 'direccion', label: '2. Dirección y Ubicación', icon: MapPin },
@@ -619,7 +636,7 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2.5 rounded-t-xl transition-all flex items-center space-x-2 whitespace-nowrap border-b-2 font-medium ${isActive
+                className={`nc-form-tab ${isActive ? 'is-active' : 'is-idle'} px-4 py-2.5 rounded-t-xl transition-all flex items-center space-x-2 border-b-2 font-medium ${isActive
                     ? 'border-emerald-700 bg-white text-emerald-700 shadow-xs'
                     : 'border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100/50'
                   }`}
@@ -629,10 +646,9 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
               </button>
             );
           })}
-        </div>
-
-        {/* Form Content Area */}
-        <ValidatedForm noValidate onChangeCapture={() => setFieldErrors({})} onSubmit={handleSubmit} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs min-h-[420px]">
+          </div>
+          {/* Contenido de la sección activa */}
+          <ValidatedForm noValidate onChangeCapture={() => setFieldErrors({})} onSubmit={handleSubmit} className="nc-client-form-content bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
           {/* ======================================================== */}
           {/* TAB 1: DATOS GENERALES */}
           {/* ======================================================== */}
@@ -641,31 +657,31 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
               <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Identificación y Datos Básicos</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Documento *</label>
-                  <ValidatedField rule="select" as="select" externalError={fieldErrors["tipo_documento_id"]}
+                  <label htmlFor="client-document-type" className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Documento *</label>
+                  <ValidatedField id="client-document-type" rule="select" as="select" externalError={fieldErrors["tipo_documento_id"]}
                     value={formData.tipo_documento_id}
                     onChange={(e) => setFormData({ ...formData, tipo_documento_id: Number(e.target.value), numero_documento: '' })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                   >
                     {catalogos.tiposDocumento.map(td => (
-                      <option key={td.id} value={td.id}>{td.nombre}</option>
+                      <option key={td.id} value={td.id}>{Number(td.id) === 1 ? etiquetaDocumentoNacional(formData.nacionalidad_id) : td.nombre}</option>
                     ))}
                   </ValidatedField>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Número de Documento *</label>
-                  <ValidatedField rule="document" documentType={formData.tipo_documento_id} externalError={fieldErrors["numero_documento"]}
+                  <label htmlFor="client-document-number" className="block text-xs font-semibold text-slate-700 mb-1">Número de Documento *</label>
+                  <ValidatedField id="client-document-number" rule="document" documentType={formData.tipo_documento_id} documentNationality={formData.nacionalidad_id} externalError={fieldErrors["numero_documento"]}
                     type="text"
                     required
                     value={formData.numero_documento}
                     onChange={handleClienteDocChange}
-                    inputMode={Number(formData.tipo_documento_id) === 3 ? 'text' : 'numeric'}
-                    placeholder={Number(formData.tipo_documento_id) === 1
-                      ? '000-0000000-0'
-                      : Number(formData.tipo_documento_id) === 2
-                        ? '0-00-00000-0'
-                        : 'ABC-123456'}
+                    inputMode={['spanish-dni', 'us-state-id', 'venezuelan-id', 'passport'].includes(documentProfile(formData.tipo_documento_id, formData.nacionalidad_id)) ? 'text' : 'numeric'}
+                    placeholder={Number(formData.tipo_documento_id) === 2
+                      ? '0-00-00000-0'
+                      : Number(formData.tipo_documento_id) === 3
+                        ? 'ABC-123456'
+                        : ({ 'dominican-id': '000-0000000-0', 'spanish-dni': '12345678Z', 'us-state-id': 'Ej. número de licencia o ID', 'venezuelan-id': 'V-34586317', 'colombian-id': '1234567890' })[documentProfile(formData.tipo_documento_id, formData.nacionalidad_id)]}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                   />
                   <span className="text-[10px] text-slate-400 mt-1 block">Búsqueda inversa automática si ya está registrado como garante.</span>
@@ -675,7 +691,21 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Nacionalidad *</label>
                   <ValidatedField rule="select" as="select" externalError={fieldErrors["nacionalidad_id"]}
                     value={formData.nacionalidad_id}
-                    onChange={(e) => setFormData({ ...formData, nacionalidad_id: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const nacionalidadId = Number(e.target.value);
+                      setFormData(prev => {
+                        const tipoActual = Number(prev.tipo_documento_id);
+                        // RNC se conserva; las personas usan el documento de identidad
+                        // correspondiente al país. El pasaporte queda como opción manual.
+                        const tipoSugerido = tipoActual === 2 ? tipoActual : 1;
+                        return {
+                          ...prev,
+                          nacionalidad_id: nacionalidadId,
+                          tipo_documento_id: tipoSugerido,
+                          numero_documento: tipoSugerido === 2 ? prev.numero_documento : ''
+                        };
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
                   >
                     {catalogos.nacionalidades.map(n => (
@@ -925,7 +955,7 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
                     <div className="w-32">
                       <ValidatedField rule="select" as="select"
                         value={tel.tipo}
-                        onChange={(e) => {
+                      onChange={(e) => {
                           const updated = [...formData.telefonos];
                           updated[idx].tipo = e.target.value;
                           setFormData({ ...formData, telefonos: updated });
@@ -1017,8 +1047,8 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Documento Garante *</label>
-                  <ValidatedField rule="select" as="select" externalError={fieldErrors["garante_datos.tipo_documento_id"]}
+                  <label htmlFor="guarantor-document-type" className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Documento Garante *</label>
+                  <ValidatedField id="guarantor-document-type" rule="select" as="select" externalError={fieldErrors["garante_datos.tipo_documento_id"]}
                     disabled={garanteReadOnly}
                     value={formData.garante_datos.tipo_documento_id}
                     onChange={(e) => setFormData({
@@ -1034,8 +1064,8 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Documento del Garante *</label>
-                  <ValidatedField rule="document" documentType={formData.garante_datos.tipo_documento_id} externalError={fieldErrors["garante_datos.numero_documento"]}
+                  <label htmlFor="guarantor-document-number" className="block text-xs font-semibold text-slate-700 mb-1">Documento del Garante *</label>
+                  <ValidatedField id="guarantor-document-number" rule="document" documentType={formData.garante_datos.tipo_documento_id} externalError={fieldErrors["garante_datos.numero_documento"]}
                     type="text"
                     required
                     disabled={garanteReadOnly}
@@ -1364,7 +1394,8 @@ export const ClientesView = ({ onNotify, initialClientId }) => {
               </div>
             </div>
           )}
-        </ValidatedForm>
+          </ValidatedForm>
+        </div>
 
       </Modal>
     </div>

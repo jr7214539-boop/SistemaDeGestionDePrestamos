@@ -214,7 +214,7 @@ export const AperturaPrestamosView = ({ onNotify, onNavigate, onOpenContrato, cu
       header: 'Cliente',
       render: (c) => (
         <div>
-          <span className="font-bold text-slate-900">{c.nombres} {c.apellidos}</span>
+          <span className="nc-person-name">{c.nombres} {c.apellidos}</span>
           <p className="text-[11px] text-slate-500">{c.correo || 'Sin correo'}</p>
         </div>
       )

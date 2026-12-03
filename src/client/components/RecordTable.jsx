@@ -14,7 +14,7 @@ export default function RecordTable({ rows, columns, loading, onRefresh, onOpen,
       <select aria-label="Filtrar por estado" value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}} className="border border-slate-300 rounded-xl p-2 bg-white text-sm"><option value="">Todos los estados</option>{[...new Set(rows.map(r=>r.estado).filter(Boolean))].map(state=><option key={state}>{state}</option>)}</select>
       <button className="nc-record-button" disabled={loading} onClick={onRefresh}>Actualizar</button>
     </div>
-    <div className="overflow-x-auto"><table className={`w-full text-left text-sm ${tableClassName}`} aria-label="Listado de registros" aria-busy={loading}>
+    <div className="nc-records-table-frame"><table className={`nc-records-table w-full text-left text-sm ${tableClassName}`} aria-label="Listado de registros" aria-busy={loading}>
       <thead><tr>{columns.map(c=><th key={c.header} className={`border-b border-slate-200 p-3 whitespace-nowrap ${c.className || ''}`}>{c.header}</th>)}</tr></thead>
       <tbody>{loading ? <tr><td colSpan={columns.length} className="p-6 text-center">Cargando…</td></tr> : filtered.slice(current*15,current*15+15).map(row=><tr key={row.id} onDoubleClick={()=>onOpen?.(row)} className="border-b border-slate-100">{columns.map(c=><td key={c.header} className={`p-3 ${c.className || ''}`}>{c.render ? c.render(row) : row[c.accessor]}</td>)}</tr>)}
       {!loading && !filtered.length && <tr><td colSpan={columns.length} className="p-8 text-center">{rows.length ? 'No hay resultados para esta búsqueda.' : 'Todavía no hay registros.'}</td></tr>}</tbody>
