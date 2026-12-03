@@ -6122,7 +6122,7 @@ textarea:focus-visible {
 
 .nc-dashboard-content-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2.35fr) minmax(320px, .85fr);
+  grid-template-columns: minmax(0, 3fr) minmax(320px, 1fr);
   gap: 0;
   align-items: start;
 }
